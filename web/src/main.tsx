@@ -6,22 +6,28 @@ import { PairView } from "./views/Pair";
 import { StatusView } from "./views/Status";
 import { ComingSoon } from "./views/ComingSoon";
 import { LiveView } from "./views/Live";
+import { MessagesView } from "./views/Messages";
 import { PawIcon } from "./PawIcon";
 import "./style.css";
 
 type Auth = "checking" | "unpaired" | "paired";
-type Route = "/status" | "/live" | "/messages" | "/notifications";
+type Tab = "/status" | "/live" | "/messages" | "/notifications";
 
-const TABS: { path: Route; label: string; icon: string }[] = [
+const TABS: { path: Tab; label: string; icon: string }[] = [
   { path: "/live", label: "Live", icon: "●" },
   { path: "/messages", label: "Messages", icon: "✉" },
   { path: "/notifications", label: "Notifications", icon: "🔔" },
   { path: "/status", label: "Status", icon: "♥" },
 ];
 
-function currentRoute(): Route {
-  const p = location.pathname as Route;
-  return TABS.some((t) => t.path === p) ? p : "/live";
+/** The tab a path belongs to: `/messages/42` → `/messages`. Unknown paths show Live. */
+function tabOf(path: string): Tab {
+  return TABS.find((t) => path === t.path || path.startsWith(t.path + "/"))?.path ?? "/live";
+}
+
+function threadIdOf(path: string): number | null {
+  const m = path.match(/^\/messages\/(\d+)$/);
+  return m ? Number(m[1]) : null;
 }
 
 /** Reads and removes `#pair=<token>` from the URL so the token doesn't linger in history. */
@@ -35,7 +41,8 @@ function takePairingToken(): string | null {
 function App() {
   const [auth, setAuth] = useState<Auth>("checking");
   const [pairError, setPairError] = useState<string | null>(null);
-  const [route, setRoute] = useState<Route>(currentRoute());
+  const [path, setPath] = useState(location.pathname);
+  const route = tabOf(path);
   const [status, setStatus] = useState<DeviceStatus | null>(null);
   const [camera, setCamera] = useState<CameraStatus | null>(null);
   const [conn, setConn] = useState<ConnectionState>("connecting");
@@ -94,14 +101,15 @@ function App() {
   }, [auth]);
 
   useEffect(() => {
-    const onPop = () => setRoute(currentRoute());
+    const onPop = () => setPath(location.pathname);
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
-  const navigate = (path: Route) => {
-    if (path !== location.pathname) history.pushState(null, "", path);
-    setRoute(path);
+  const navigate = (to: string) => {
+    if (to !== location.pathname) history.pushState(null, "", to);
+    setPath(to);
+    window.scrollTo(0, 0);
   };
 
   if (auth === "checking") return <div class="center muted">Connecting to the phone…</div>;
@@ -154,7 +162,7 @@ function App() {
         {route === "/status" && <StatusView status={status} onUnauthorized={onUnauthorized} />}
         {route === "/live" && <LiveView camera={camera} onCamera={updateCamera} onUnauthorized={onUnauthorized} />}
         {route === "/messages" && (
-          <ComingSoon title="Messages" milestone="M2" text="Read the SMS received by the phone's SIM, with new messages appearing live." />
+          <MessagesView threadId={threadIdOf(path)} navigate={navigate} onUnauthorized={onUnauthorized} />
         )}
         {route === "/notifications" && (
           <ComingSoon title="Notifications" milestone="M3" text="A feed of the notifications shown on the phone, from every app." />

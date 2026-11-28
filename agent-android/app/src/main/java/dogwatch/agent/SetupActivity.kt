@@ -78,6 +78,8 @@ class SetupActivity : Activity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         // Re-enter the foreground service so it picks up camera/microphone types now that they're granted.
         AgentService.start(this, "activity")
+        // If SMS was just granted, record the current newest message now, so the next one is announced live.
+        graph.sms.onStoreChanged()
         render()
     }
 
@@ -146,6 +148,13 @@ class SetupActivity : Activity() {
         tailscaleRow(address, status.network.tailscaleInstalled)
         permissionRow("Camera", "For the live stream.", Manifest.permission.CAMERA)
         permissionRow("Microphone", "For audio in the live stream.", Manifest.permission.RECORD_AUDIO)
+        permissionRow("SMS", "To read this phone's text messages from the web page. Read-only.", Manifest.permission.READ_SMS)
+        permissionRow(
+            "Contacts (optional)",
+            "Shows names instead of phone numbers in Messages.",
+            Manifest.permission.READ_CONTACTS,
+            optional = true,
+        )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             permissionRow("Notifications", "Shows the \"Dogwatch is running\" status.", Manifest.permission.POST_NOTIFICATIONS)
         }
@@ -170,7 +179,7 @@ class SetupActivity : Activity() {
             "The phone should stay on the charger.",
             status.battery.charging,
             null,
-            null,
+            action = null,
         )
         if (service<KeyguardManager>().isDeviceSecure) {
             content.addView(
@@ -215,7 +224,7 @@ class SetupActivity : Activity() {
 
     private fun tailscaleRow(address: String?, installed: Boolean) {
         when {
-            address != null -> row("Tailscale", "Connected as $address", true, null, null)
+            address != null -> row("Tailscale", "Connected as $address", true, null, action = null)
             installed -> row("Tailscale", "Installed but not connected. Open it, sign in and turn it on (and enable Always-on VPN).", false, "Open") {
                 packageManager.getLaunchIntentForPackage(TAILSCALE)?.let { startSafely(it) }
             }
@@ -226,9 +235,9 @@ class SetupActivity : Activity() {
         }
     }
 
-    private fun permissionRow(title: String, detail: String, permission: String) {
+    private fun permissionRow(title: String, detail: String, permission: String, optional: Boolean = false) {
         val granted = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
-        row(title, detail, granted, "Grant") {
+        row(title, detail, granted, "Grant", optional = optional) {
             val askedBefore = prefs.getBoolean("asked:$permission", false)
             if (askedBefore && !shouldShowRequestPermissionRationale(permission)) {
                 // Denied permanently: the system dialog won't show again, so send the user to app settings.
@@ -240,18 +249,30 @@ class SetupActivity : Activity() {
         }
     }
 
-    private fun row(title: String, detail: String, ok: Boolean, actionLabel: String?, action: (() -> Unit)?) {
+    private fun row(
+        title: String,
+        detail: String,
+        ok: Boolean,
+        actionLabel: String?,
+        optional: Boolean = false,
+        action: (() -> Unit)?,
+    ) {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, dp(10), 0, dp(10))
         }
         row.addView(
-            text(if (ok) "✓" else "!", 18f, bold = true, color = getColor(if (ok) R.color.ok else R.color.bad)),
+            text(
+                if (ok) "✓" else if (optional) "–" else "!",
+                18f,
+                bold = true,
+                color = if (ok) getColor(R.color.ok) else if (optional) secondaryColor() else getColor(R.color.bad),
+            ),
             LinearLayout.LayoutParams(dp(28), WRAP_CONTENT),
         )
         val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        texts.addView(text(title, 16f, bold = !ok))
+        texts.addView(text(title, 16f, bold = !ok && !optional))
         texts.addView(text(detail, 13f, color = secondaryColor()))
         row.addView(texts, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         if (!ok && actionLabel != null && action != null) {

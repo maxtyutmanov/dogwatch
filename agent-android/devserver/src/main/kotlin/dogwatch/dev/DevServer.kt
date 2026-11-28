@@ -13,6 +13,7 @@ import dogwatch.core.server.StatusProvider
 import dogwatch.core.server.WebAssets
 import dogwatch.core.camera.CameraHub
 import dogwatch.core.events.EventBus
+import dogwatch.core.sms.SmsService
 import dogwatch.core.storage.InMemoryKeyValueStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -38,6 +39,9 @@ fun main() {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val bus = EventBus()
     val camera = CameraHub(TestPatternCamera(), InMemoryKeyValueStore(), scope, bus, temperatureC = { 31.0 })
+    val (smsSource, smsIds) = FakeSms.source()
+    val sms = SmsService(smsSource, FakeSms.names, bus, scope).also { it.start() }
+    FakeSms.simulateIncoming(scope, smsSource, smsIds, sms, everyMs = System.getenv("DOGWATCH_FAKE_SMS_MS")?.toLongOrNull() ?: 45_000)
     val ctx = AgentContext(
         pairing = pairing,
         status = FakeStatus(started, camera),
@@ -46,6 +50,7 @@ fun main() {
         bus = bus,
         allowLan = { true },
         camera = camera,
+        sms = sms,
     )
     ctx.startStatusTicker(scope, periodMs = 5_000)
     AgentServer(ctx, port).start()
@@ -77,6 +82,8 @@ private class FakeStatus(private val started: Long, private val camera: CameraHu
             permissions = linkedMapOf(
                 "camera" to true,
                 "microphone" to true,
+                "sms" to true,
+                "contacts" to true,
                 "postNotifications" to true,
                 "batteryUnrestricted" to true,
                 "hibernationExempt" to false,

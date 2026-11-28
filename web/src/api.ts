@@ -1,4 +1,12 @@
-import type { AgentEvent, CameraSettingsPatch, CameraStatus, DeviceStatus, SessionInfo } from "./types";
+import type {
+  AgentEvent,
+  CameraSettingsPatch,
+  CameraStatus,
+  DeviceStatus,
+  SessionInfo,
+  SmsMessagePage,
+  SmsThreadPage,
+} from "./types";
 
 export class ApiError extends Error {
   constructor(
@@ -42,7 +50,27 @@ export const api = {
   status: () => request<DeviceStatus>("GET", "/api/status"),
   camera: () => request<CameraStatus>("GET", "/api/camera"),
   cameraSettings: (patch: CameraSettingsPatch) => request<CameraStatus>("POST", "/api/camera/settings", patch),
+  smsThreads: (before?: string | null) =>
+    request<SmsThreadPage>("GET", `/api/sms/threads${before ? `?before=${encodeURIComponent(before)}` : ""}`),
+  smsMessages: (threadId: number, before?: string | null) =>
+    request<SmsMessagePage>(
+      "GET",
+      `/api/sms/threads/${threadId}/messages${before ? `?before=${encodeURIComponent(before)}` : ""}`,
+    ),
 };
+
+/**
+ * Every event from the phone is also dispatched here (event name = event type, `detail` = the event),
+ * so any view can listen without threading callbacks through the app.
+ */
+export const agentEvents = new EventTarget();
+
+/** Subscribes to agent events of the given types; returns an unsubscribe function. */
+export function onAgentEvent(types: string[], handler: (e: AgentEvent) => void): () => void {
+  const listener = (e: Event) => handler((e as CustomEvent<AgentEvent>).detail);
+  types.forEach((t) => agentEvents.addEventListener(t, listener));
+  return () => types.forEach((t) => agentEvents.removeEventListener(t, listener));
+}
 
 export type ConnectionState = "connecting" | "open" | "closed";
 
@@ -70,7 +98,9 @@ export function connectEvents(
     };
     ws.onmessage = (msg) => {
       try {
-        onEvent(JSON.parse(msg.data) as AgentEvent);
+        const ev = JSON.parse(msg.data) as AgentEvent;
+        onEvent(ev);
+        agentEvents.dispatchEvent(new CustomEvent(ev.type, { detail: ev }));
       } catch {
         /* ignore malformed */
       }

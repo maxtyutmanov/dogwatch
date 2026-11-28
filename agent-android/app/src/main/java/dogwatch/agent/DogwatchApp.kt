@@ -6,6 +6,7 @@ import android.content.res.AssetManager
 import dogwatch.core.auth.PairingManager
 import dogwatch.core.camera.CameraHub
 import dogwatch.core.events.EventBus
+import dogwatch.core.sms.SmsService
 import dogwatch.core.storage.KeyValueStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -45,6 +46,11 @@ class AgentGraph(app: Context) {
         temperatureC = { status.batteryTempC() },
     )
 
+    val sms = SmsService(AndroidSmsSource(app), AndroidContactNames(app), bus, scope).also { service ->
+        service.start()
+        SmsChangeObserver(app) { service.onStoreChanged() }.register()
+    }
+
     val agent = AgentContext(
         pairing = pairing,
         status = status,
@@ -53,6 +59,7 @@ class AgentGraph(app: Context) {
         bus = bus,
         allowLan = { settings.allowLan },
         camera = camera,
+        sms = sms,
     )
 }
 

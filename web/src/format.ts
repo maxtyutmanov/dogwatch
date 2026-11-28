@@ -38,7 +38,46 @@ export function browserName(ua: string): string {
 export const PERMISSION_LABELS: Record<string, string> = {
   camera: "Camera",
   microphone: "Microphone",
+  sms: "Read SMS",
+  contacts: "Contacts (names in Messages)",
   postNotifications: "Show notifications",
   batteryUnrestricted: "Battery: unrestricted",
   hibernationExempt: "Never pause when unused",
 };
+
+const sameDay = (a: Date, b: Date) =>
+  a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+
+/** Compact time for lists: "14:05" today, "Tue" this week, "24 Nov" this year, "24 Nov 2025" before. */
+export function shortDate(epochMs: number, now = new Date()): string {
+  const d = new Date(epochMs);
+  if (sameDay(d, now)) return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const days = (now.getTime() - epochMs) / 86_400_000;
+  if (days < 6) return d.toLocaleDateString([], { weekday: "short" });
+  if (d.getFullYear() === now.getFullYear()) return d.toLocaleDateString([], { day: "numeric", month: "short" });
+  return d.toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" });
+}
+
+/** Day heading in a conversation: "Today", "Yesterday", "Monday 24 November". */
+export function dayLabel(epochMs: number, now = new Date()): string {
+  const d = new Date(epochMs);
+  if (sameDay(d, now)) return "Today";
+  const y = new Date(now);
+  y.setDate(now.getDate() - 1);
+  if (sameDay(d, y)) return "Yesterday";
+  return d.toLocaleDateString([], {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: d.getFullYear() === now.getFullYear() ? undefined : "numeric",
+  });
+}
+
+export function timeOfDay(epochMs: number): string {
+  return new Date(epochMs).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+export function dayKey(epochMs: number): string {
+  const d = new Date(epochMs);
+  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+}

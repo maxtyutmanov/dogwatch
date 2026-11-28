@@ -60,3 +60,42 @@ export interface AgentEvent<T = unknown> {
   ts: number;
   data: T;
 }
+
+export interface SmsMessage {
+  id: number;
+  threadId: number;
+  address: string;
+  body: string;
+  date: number;
+  /** inbox | sent | outbox | queued | failed | draft */
+  type: string;
+  read: boolean;
+  subId: number | null;
+}
+
+export interface SmsThread {
+  id: number;
+  address: string;
+  name: string | null;
+  snippet: string;
+  lastDate: number;
+  lastType: string;
+  unread: number;
+  count: number;
+}
+
+export interface SmsThreadPage {
+  threads: SmsThread[];
+  next: string | null;
+}
+
+export interface SmsMessagePage {
+  thread: SmsThread | null;
+  messages: SmsMessage[];
+  next: string | null;
+}
+
+export interface SmsEvent {
+  message: SmsMessage;
+  thread: SmsThread | null;
+}

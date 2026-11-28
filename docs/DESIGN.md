@@ -233,7 +233,7 @@ All endpoints are under `/api` and require auth (§7).
 |--------|------|-------------|
 | `POST` | `/api/auth/pair` | Exchange the pairing token for a session cookie |
 | `GET`  | `/api/status` | Device health |
-| `GET`  | `/api/events` (WebSocket) | Live events: `sms.received`, `sms.sent`, `notification.posted`, `notification.removed`, `status`, `camera.state` |
+| `GET`  | `/api/events` (WebSocket) | Live events: `sms.received`, `sms.sent`, `sms.changed` (anything else changed: read state, deletions), `notification.posted`, `notification.removed`, `status`, `camera.state` |
 | `POST` | `/api/camera/whep` | SDP offer → SDP answer (`201`, `Location: /api/camera/whep/{id}`) |
 | `DELETE` | `/api/camera/whep/{id}` | Close a WebRTC session |
 | `GET`  | `/api/camera/snapshot.jpg` | Single frame |
@@ -320,7 +320,7 @@ This toolkit gives remote access to your **SMS (including bank and 2FA codes)** 
 |---|-----------|-----------|
 | **M0** ✅ code done, awaiting on-device test | Skeleton: `AgentService`, Ktor, pairing auth, `/api/status`, web shell, setup wizard. **Spike** on the camera-after-reboot behavior (§8): the agent probes the camera at every start and reports the result. | Status page loads on a laptop over Tailscale after pairing by QR |
 | **M1** ✅ code done, awaiting on-device test | Camera v0: `CameraHub` (one camera owner, reference-counted, closes 10 s after the last viewer, retries, thermal limits), Camera2 driver, snapshot, MJPEG, lens/quality/torch/rotation | Live picture of the dog in the browser |
-| **M2** | SMS: threads, messages, live updates | A new SMS appears in the browser within 2 s |
+| **M2** ✅ code done, awaiting on-device test | SMS: `SmsService` (conversations grouped in code and cached until the store changes, keyset paging, change observer → live events), contact names, Messages view | A new SMS appears in the browser within 2 s |
 | **M3** | Notifications: listener, store, feed, icons | A WhatsApp or Telegram message shows up in the feed |
 | **M4** | Camera v1: WebRTC (WHEP), audio, profiles, lens switch | Under 1 s latency over mobile data, audio works |
 | **M5** | Hardening: boot restart, watchdog, thermal throttling, audit log, session revoke | 7 days of unattended uptime with no manual action |
