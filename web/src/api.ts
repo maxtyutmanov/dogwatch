@@ -1,4 +1,4 @@
-import type { AgentEvent, DeviceStatus, SessionInfo } from "./types";
+import type { AgentEvent, CameraSettingsPatch, CameraStatus, DeviceStatus, SessionInfo } from "./types";
 
 export class ApiError extends Error {
   constructor(
@@ -40,6 +40,8 @@ export const api = {
   sessions: () => request<SessionInfo[]>("GET", "/api/auth/sessions"),
   revokeSession: (id: string) => request<void>("DELETE", `/api/auth/sessions/${encodeURIComponent(id)}`),
   status: () => request<DeviceStatus>("GET", "/api/status"),
+  camera: () => request<CameraStatus>("GET", "/api/camera"),
+  cameraSettings: (patch: CameraSettingsPatch) => request<CameraStatus>("POST", "/api/camera/settings", patch),
 };
 
 export type ConnectionState = "connecting" | "open" | "closed";

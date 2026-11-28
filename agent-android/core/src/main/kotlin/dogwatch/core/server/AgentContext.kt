@@ -3,6 +3,7 @@ package dogwatch.core.server
 import dogwatch.core.audit.AuditLog
 import dogwatch.core.auth.PairingManager
 import dogwatch.core.auth.RateLimiter
+import dogwatch.core.camera.CameraHub
 import dogwatch.core.events.EventBus
 import dogwatch.core.model.DeviceStatus
 import kotlinx.coroutines.CoroutineScope
@@ -38,6 +39,8 @@ class AgentContext(
     val rateLimiter: RateLimiter = RateLimiter(),
     /** Whether to also accept connections arriving on LAN addresses (not just the tailnet). */
     val allowLan: () -> Boolean = { false },
+    /** The camera, or null where there is none (tests, some dev setups). */
+    val camera: CameraHub? = null,
 ) {
     /** Publishes a `status` event every [periodMs] while at least one viewer is connected. */
     fun startStatusTicker(scope: CoroutineScope, periodMs: Long = 30_000): Job = scope.launch {

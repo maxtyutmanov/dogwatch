@@ -1,10 +1,11 @@
 import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { api, ApiError, connectEvents, type ConnectionState } from "./api";
-import type { DeviceStatus } from "./types";
+import type { CameraStatus, DeviceStatus } from "./types";
 import { PairView } from "./views/Pair";
 import { StatusView } from "./views/Status";
 import { ComingSoon } from "./views/ComingSoon";
+import { LiveView } from "./views/Live";
 import { PawIcon } from "./PawIcon";
 import "./style.css";
 
@@ -20,7 +21,7 @@ const TABS: { path: Route; label: string; icon: string }[] = [
 
 function currentRoute(): Route {
   const p = location.pathname as Route;
-  return TABS.some((t) => t.path === p) ? p : "/status";
+  return TABS.some((t) => t.path === p) ? p : "/live";
 }
 
 /** Reads and removes `#pair=<token>` from the URL so the token doesn't linger in history. */
@@ -36,7 +37,12 @@ function App() {
   const [pairError, setPairError] = useState<string | null>(null);
   const [route, setRoute] = useState<Route>(currentRoute());
   const [status, setStatus] = useState<DeviceStatus | null>(null);
+  const [camera, setCamera] = useState<CameraStatus | null>(null);
   const [conn, setConn] = useState<ConnectionState>("connecting");
+
+  // camera.state events and settings responses don't carry the boot-probe result; keep the last one.
+  const updateCamera = (c: CameraStatus) =>
+    setCamera((prev) => ({ ...c, lastOpenProbe: c.lastOpenProbe ?? prev?.lastOpenProbe ?? null }));
 
   const onUnauthorized = () => {
     setStatus(null);
@@ -73,10 +79,15 @@ function App() {
   // 2. Once paired, load status and keep it fresh over the event socket.
   useEffect(() => {
     if (auth !== "paired") return;
-    api.status().then(setStatus).catch((e) => e instanceof ApiError && e.status === 401 && onUnauthorized());
+    const applyStatus = (s: DeviceStatus) => {
+      setStatus(s);
+      setCamera(s.camera);
+    };
+    api.status().then(applyStatus).catch((e) => e instanceof ApiError && e.status === 401 && onUnauthorized());
     return connectEvents(
       (ev) => {
-        if (ev.type === "status") setStatus(ev.data as DeviceStatus);
+        if (ev.type === "status") applyStatus(ev.data as DeviceStatus);
+        if (ev.type === "camera.state") updateCamera(ev.data as CameraStatus);
       },
       setConn,
     );
@@ -141,13 +152,7 @@ function App() {
 
       <main class="content">
         {route === "/status" && <StatusView status={status} onUnauthorized={onUnauthorized} />}
-        {route === "/live" && (
-          <ComingSoon
-            title="Live camera"
-            milestone="M1"
-            text="Live video from the phone's camera arrives in the next milestone. For now, the Status tab shows whether the camera can be opened after a reboot."
-          />
-        )}
+        {route === "/live" && <LiveView camera={camera} onCamera={updateCamera} onUnauthorized={onUnauthorized} />}
         {route === "/messages" && (
           <ComingSoon title="Messages" milestone="M2" text="Read the SMS received by the phone's SIM, with new messages appearing live." />
         )}

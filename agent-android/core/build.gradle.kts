@@ -5,7 +5,6 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     id("org.jetbrains.kotlin.jvm")
     id("org.jetbrains.kotlin.plugin.serialization")
-    application
 }
 
 java {
@@ -33,15 +32,4 @@ dependencies {
     testImplementation(libs.ktor.client.websockets)
     testImplementation(libs.kotlinx.coroutines.test)
     testRuntimeOnly(libs.slf4j.simple)
-}
-
-// `./gradlew :core:run` starts a dev server with fake device data, serving ../../web/dist.
-application {
-    mainClass.set("dogwatch.core.dev.DevServerKt")
-}
-
-tasks.named<JavaExec>("run") {
-    workingDir = rootProject.projectDir
-    // slf4j-simple only for the dev server; Android uses its own binding.
-    classpath += configurations.testRuntimeClasspath.get()
 }

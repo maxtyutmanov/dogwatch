@@ -28,6 +28,7 @@ dependencyResolutionManagement {
 rootProject.name = "dogwatch-agent"
 
 include(":core")
+include(":devserver")
 
 // :app needs the Android SDK. Include it only when one is configured, so plain-JVM machines can
 // still run `./gradlew :core:test` and the dev server.
@@ -44,5 +45,5 @@ val hasAndroidSdk = listOf(
 if (hasAndroidSdk) {
     include(":app")
 } else {
-    logger.lifecycle("No Android SDK found: building :core only (set ANDROID_HOME to include :app).")
+    logger.lifecycle("No Android SDK found: skipping :app (set ANDROID_HOME to include it).")
 }

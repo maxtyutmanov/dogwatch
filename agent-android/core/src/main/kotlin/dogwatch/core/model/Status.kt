@@ -44,9 +44,27 @@ data class NetworkStatus(
 
 @Serializable
 data class CameraStatus(
-    /** `idle`, `streaming`, `unavailable`. Only `idle`/`unavailable` until M1. */
+    /**
+     * `off` (closed, nobody watching), `starting`, `on` (frames flowing), `error` (see [error]),
+     * `unavailable` (no permission / no camera; see [error]).
+     */
     val state: String,
+    /** Number of open live streams. */
     val viewers: Int = 0,
+    /** Selected lens: `back` or `front`. */
+    val lens: String = "back",
+    /** `low` or `hd`. */
+    val profile: String = "low",
+    /** True when the camera actually runs at a lower profile than selected because the phone is hot. */
+    val throttled: Boolean = false,
+    val torch: Boolean = false,
+    /** Extra clockwise rotation (0/90/180/270) applied for the selected lens. */
+    val rotation: Int = 0,
+    /** Lenses this phone has. */
+    val lenses: List<String> = emptyList(),
+    /** Whether the selected lens has a torch. */
+    val torchAvailable: Boolean = false,
+    val error: String? = null,
     /** Result of the M0 spike: can the camera be opened after the agent was started in the background? */
     val lastOpenProbe: CameraProbeResult? = null,
 )

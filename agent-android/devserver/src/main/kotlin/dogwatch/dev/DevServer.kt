@@ -1,10 +1,9 @@
-package dogwatch.core.dev
+package dogwatch.dev
 
 import dogwatch.core.auth.InMemorySecretStore
 import dogwatch.core.auth.PairingManager
 import dogwatch.core.model.BatteryStatus
 import dogwatch.core.model.CameraProbeResult
-import dogwatch.core.model.CameraStatus
 import dogwatch.core.model.DeviceInfo
 import dogwatch.core.model.DeviceStatus
 import dogwatch.core.model.NetworkStatus
@@ -12,14 +11,18 @@ import dogwatch.core.server.AgentContext
 import dogwatch.core.server.AgentServer
 import dogwatch.core.server.StatusProvider
 import dogwatch.core.server.WebAssets
+import dogwatch.core.camera.CameraHub
+import dogwatch.core.events.EventBus
+import dogwatch.core.storage.InMemoryKeyValueStore
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
 import java.io.File
 
 /**
  * Runs the agent server on a laptop with fake device data, for working on the web UI:
  *
- *     (cd web && npm run build) && (cd agent-android && ./gradlew :core:run)
+ *     (cd web && npm run build) && (cd agent-android && ./gradlew :devserver:run)
  *
  * Then open the printed pairing URL. Env: DOGWATCH_WEB_DIR (default ../web/dist), DOGWATCH_PORT (8080),
  * DOGWATCH_TOKEN (fixed pairing token, handy for `npm run dev`).
@@ -32,14 +35,19 @@ fun main() {
     val pairing = PairingManager(store)
     val started = System.currentTimeMillis()
 
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val bus = EventBus()
+    val camera = CameraHub(TestPatternCamera(), InMemoryKeyValueStore(), scope, bus, temperatureC = { 31.0 })
     val ctx = AgentContext(
         pairing = pairing,
-        status = FakeStatus(started),
+        status = FakeStatus(started, camera),
         web = DirectoryWebAssets(webDir),
         version = "dev",
+        bus = bus,
         allowLan = { true },
+        camera = camera,
     )
-    ctx.startStatusTicker(CoroutineScope(Dispatchers.Default), periodMs = 5_000)
+    ctx.startStatusTicker(scope, periodMs = 5_000)
     AgentServer(ctx, port).start()
 
     println("Dogwatch dev server on http://localhost:$port (web UI from $webDir)")
@@ -55,7 +63,7 @@ class DirectoryWebAssets(private val root: File) : WebAssets {
     }
 }
 
-private class FakeStatus(private val started: Long) : StatusProvider {
+private class FakeStatus(private val started: Long, private val camera: CameraHub) : StatusProvider {
     override suspend fun current(): DeviceStatus {
         val now = System.currentTimeMillis()
         val t = (now / 1000) % 60
@@ -73,8 +81,7 @@ private class FakeStatus(private val started: Long) : StatusProvider {
                 "batteryUnrestricted" to true,
                 "hibernationExempt" to false,
             ),
-            camera = CameraStatus(
-                state = "idle",
+            camera = camera.currentStatus().copy(
                 lastOpenProbe = CameraProbeResult(at = started, startedFrom = "boot", result = "opened"),
             ),
             warnings = listOf("Turn off \"Pause app activity if unused\" so Android doesn't revoke permissions."),

@@ -160,7 +160,7 @@ dogwatch/
 
 **Fallback and utility paths**
 - `GET /api/camera/snapshot.jpg` returns one JPEG. It's useful for thumbnails, debugging and future alerts.
-- `GET /api/camera/mjpeg` is a `multipart/x-mixed-replace` stream at 640×480 and about 10 fps.
+- `GET /api/camera/mjpeg` is a `multipart/x-mixed-replace` stream: *Low* is 640×480 at 8 fps, *HD* is 1280×720 at 12 fps. The camera's auto-exposure gets the lowest frame-rate range that still reaches that rate, so it can expose longer in a dim room. Frames are rotated on the phone (sensor orientation plus a per-lens rotation the viewer sets), so snapshots come out upright too.
   It plays in a plain `<img>` tag, so it works where WebRTC fails, costs no setup, and is the first milestone.
   It uses more bandwidth (about 2–4 Mbps) and has no audio.
 
@@ -238,7 +238,8 @@ All endpoints are under `/api` and require auth (§7).
 | `DELETE` | `/api/camera/whep/{id}` | Close a WebRTC session |
 | `GET`  | `/api/camera/snapshot.jpg` | Single frame |
 | `GET`  | `/api/camera/mjpeg` | MJPEG fallback stream |
-| `POST` | `/api/camera/settings` | `{lens: "back"\|"front", profile: "hd"\|"low", torch: bool}` |
+| `GET`  | `/api/camera` | Camera state, settings and capabilities |
+| `POST` | `/api/camera/settings` | `{lens: "back"\|"front", profile: "hd"\|"low", torch: bool, rotation: 0\|90\|180\|270}` (rotation is per lens) |
 | `GET`  | `/api/sms/threads?limit=&before=` | Conversation list (last message, unread count, contact name) |
 | `GET`  | `/api/sms/threads/{threadId}/messages?limit=&before=` | Messages in a thread |
 | `GET`  | `/api/notifications?limit=&before=&pkg=` | Notification history |
@@ -318,7 +319,7 @@ This toolkit gives remote access to your **SMS (including bank and 2FA codes)** 
 | # | Milestone | Done when |
 |---|-----------|-----------|
 | **M0** ✅ code done, awaiting on-device test | Skeleton: `AgentService`, Ktor, pairing auth, `/api/status`, web shell, setup wizard. **Spike** on the camera-after-reboot behavior (§8): the agent probes the camera at every start and reports the result. | Status page loads on a laptop over Tailscale after pairing by QR |
-| **M1** | Camera v0: `CameraController`, snapshot, MJPEG | Live picture of the dog in the browser |
+| **M1** ✅ code done, awaiting on-device test | Camera v0: `CameraHub` (one camera owner, reference-counted, closes 10 s after the last viewer, retries, thermal limits), Camera2 driver, snapshot, MJPEG, lens/quality/torch/rotation | Live picture of the dog in the browser |
 | **M2** | SMS: threads, messages, live updates | A new SMS appears in the browser within 2 s |
 | **M3** | Notifications: listener, store, feed, icons | A WhatsApp or Telegram message shows up in the feed |
 | **M4** | Camera v1: WebRTC (WHEP), audio, profiles, lens switch | Under 1 s latency over mobile data, audio works |

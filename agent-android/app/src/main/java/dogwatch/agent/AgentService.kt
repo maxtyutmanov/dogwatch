@@ -25,6 +25,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -52,6 +54,12 @@ class AgentService : Service() {
             startServer()
             ticker = graph.agent.startStatusTicker(scope)
             scope.launch { probeCamera(startedFrom) }
+            // Make it visible on the phone when someone is watching (DESIGN.md §7).
+            scope.launch {
+                graph.camera.status.map { it.viewers }.distinctUntilChanged().collect { viewers ->
+                    service<NotificationManager>().notify(NOTIFICATION_ID, buildNotification(viewers))
+                }
+            }
         }
         return START_STICKY
     }
@@ -87,6 +95,8 @@ class AgentService : Service() {
     private suspend fun probeCamera(startedFrom: String) {
         // Give the system a moment after boot before touching the camera.
         delay(if (startedFrom == "boot") 10_000 else 2_000)
+        // Don't fight a viewer for the camera; the stream itself proves it works.
+        if (graph.camera.status.value.state in setOf("starting", "on")) return
         val result = CameraProbe.run(this)
         Log.i(TAG, "Camera probe ($startedFrom): $result")
         graph.probes.add(CameraProbeResult(System.currentTimeMillis(), startedFrom, result))
@@ -117,7 +127,7 @@ class AgentService : Service() {
         }
     }
 
-    private fun buildNotification(): Notification {
+    private fun buildNotification(viewers: Int = 0): Notification {
         val nm = service<NotificationManager>()
         if (nm.getNotificationChannel(CHANNEL_ID) == null) {
             nm.createNotificationChannel(
@@ -135,7 +145,13 @@ class AgentService : Service() {
         val address = AndroidStatusProvider.tailnetAddress()
         return Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_paw)
-            .setContentTitle(getString(R.string.notif_running))
+            .setContentTitle(
+                when (viewers) {
+                    0 -> getString(R.string.notif_running)
+                    1 -> "Camera is live · 1 viewer"
+                    else -> "Camera is live · $viewers viewers"
+                },
+            )
             .setContentText(address?.let { "http://$it:${AgentServer.DEFAULT_PORT}" } ?: "Waiting for Tailscale")
             .setContentIntent(open)
             .setOngoing(true)

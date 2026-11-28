@@ -15,7 +15,6 @@ import android.os.PowerManager
 import android.os.StatFs
 import android.os.SystemClock
 import dogwatch.core.model.BatteryStatus
-import dogwatch.core.model.CameraStatus
 import dogwatch.core.model.DeviceInfo
 import dogwatch.core.model.DeviceStatus
 import dogwatch.core.model.NetworkStatus
@@ -42,14 +41,13 @@ class AndroidStatusProvider(private val context: Context, private val graph: Age
             deviceUptimeSec = SystemClock.elapsedRealtime() / 1000,
             agentUptimeSec = graph.serviceStartedAt.takeIf { it > 0 }?.let { (System.currentTimeMillis() - it) / 1000 } ?: 0,
             permissions = permissions,
-            camera = CameraStatus(
-                state = if (permissions["camera"] == true) "idle" else "unavailable",
-                lastOpenProbe = graph.probes.latest(),
-            ),
+            camera = graph.camera.currentStatus().copy(lastOpenProbe = graph.probes.latest()),
             warnings = warnings(battery, network, permissions),
             agentVersion = BuildConfig.VERSION_NAME,
         )
     }
+
+    fun batteryTempC(): Double? = battery().tempC
 
     private fun battery(): BatteryStatus {
         val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))

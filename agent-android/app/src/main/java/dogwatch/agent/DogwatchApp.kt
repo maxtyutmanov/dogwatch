@@ -4,6 +4,12 @@ import android.app.Application
 import android.content.Context
 import android.content.res.AssetManager
 import dogwatch.core.auth.PairingManager
+import dogwatch.core.camera.CameraHub
+import dogwatch.core.events.EventBus
+import dogwatch.core.storage.KeyValueStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import dogwatch.core.server.AgentContext
 import dogwatch.core.server.WebAssets
 
@@ -25,15 +31,38 @@ class AgentGraph(app: Context) {
     /** Last server start failure (e.g. port in use), shown as a warning. */
     @Volatile var serverError: String? = null
 
+    /** Lives as long as the process. */
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val bus = EventBus()
+
     val status = AndroidStatusProvider(app, this)
+
+    val camera = CameraHub(
+        driver = Camera2Driver(app),
+        store = PrefsKeyValueStore(app, "camera"),
+        scope = scope,
+        bus = bus,
+        temperatureC = { status.batteryTempC() },
+    )
 
     val agent = AgentContext(
         pairing = pairing,
         status = status,
         web = AssetWebAssets(app.assets),
         version = BuildConfig.VERSION_NAME,
+        bus = bus,
         allowLan = { settings.allowLan },
+        camera = camera,
     )
+}
+
+/** [KeyValueStore] over app-private SharedPreferences. */
+class PrefsKeyValueStore(context: Context, name: String) : KeyValueStore {
+    private val prefs = context.getSharedPreferences(name, Context.MODE_PRIVATE)
+    override fun get(key: String): String? = prefs.getString(key, null)
+    override fun put(key: String, value: String?) {
+        prefs.edit().apply { if (value == null) remove(key) else putString(key, value) }.apply()
+    }
 }
 
 /** Serves the bundled web UI from `assets/web/`. */

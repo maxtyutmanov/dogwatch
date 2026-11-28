@@ -13,13 +13,32 @@ export interface DeviceStatus {
   deviceUptimeSec: number;
   agentUptimeSec: number;
   permissions: Record<string, boolean>;
-  camera: {
-    state: string;
-    viewers: number;
-    lastOpenProbe: CameraProbeResult | null;
-  };
+  camera: CameraStatus;
   warnings: string[];
   agentVersion: string;
+}
+
+export interface CameraStatus {
+  /** off | starting | on | error | unavailable */
+  state: string;
+  viewers: number;
+  lens: string;
+  /** low | hd */
+  profile: string;
+  throttled: boolean;
+  torch: boolean;
+  rotation: number;
+  lenses: string[];
+  torchAvailable: boolean;
+  error: string | null;
+  lastOpenProbe: CameraProbeResult | null;
+}
+
+export interface CameraSettingsPatch {
+  lens?: string;
+  profile?: string;
+  torch?: boolean;
+  rotation?: number;
 }
 
 export interface CameraProbeResult {

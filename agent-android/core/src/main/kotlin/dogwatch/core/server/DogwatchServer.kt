@@ -190,6 +190,8 @@ fun Application.dogwatchModule(ctx: AgentContext) {
                 }
             }
 
+            cameraRoutes(ctx.camera)
+
             route("{...}") {
                 handle { call.respond(HttpStatusCode.NotFound, ApiError("not_found")) }
             }
