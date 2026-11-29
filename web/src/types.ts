@@ -106,3 +106,43 @@ export interface TailnetOutage {
   end: number | null;
   reconnectAttempts: number;
 }
+
+export interface NotificationMessage {
+  sender: string | null;
+  text: string;
+  time: number;
+}
+
+export interface AppNotification {
+  id: number;
+  key: string;
+  pkg: string;
+  app: string;
+  title: string | null;
+  text: string | null;
+  bigText: string | null;
+  subText: string | null;
+  /** Chat notifications: only the messages new in this update. */
+  messages: NotificationMessage[];
+  category: string | null;
+  postedAt: number;
+  /** Dismissed on the phone (or replaced by a newer version), or null if still shown. */
+  removedAt: number | null;
+}
+
+export interface NotificationPage {
+  notifications: AppNotification[];
+  next: string | null;
+}
+
+export interface AppSummary {
+  pkg: string;
+  app: string;
+  count: number;
+  lastPostedAt: number;
+}
+
+export interface NotificationRemoved {
+  key: string;
+  at: number;
+}

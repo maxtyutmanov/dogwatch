@@ -14,6 +14,8 @@ import dogwatch.core.server.WebAssets
 import dogwatch.core.camera.CameraHub
 import dogwatch.core.events.EventBus
 import dogwatch.core.net.TailnetOutage
+import dogwatch.core.notifications.InMemoryNotificationStore
+import dogwatch.core.notifications.NotificationService
 import dogwatch.core.sms.SmsService
 import dogwatch.core.storage.InMemoryKeyValueStore
 import kotlinx.coroutines.CoroutineScope
@@ -43,6 +45,9 @@ fun main() {
     val (smsSource, smsIds) = FakeSms.source()
     val sms = SmsService(smsSource, FakeSms.names, bus, scope).also { it.start() }
     FakeSms.simulateIncoming(scope, smsSource, smsIds, sms, everyMs = System.getenv("DOGWATCH_FAKE_SMS_MS")?.toLongOrNull() ?: 45_000)
+    val notifications = NotificationService(InMemoryNotificationStore(), bus, ownPackage = "dogwatch")
+    FakeNotifications.seed(notifications)
+    FakeNotifications.simulate(scope, notifications, everyMs = System.getenv("DOGWATCH_FAKE_NOTIF_MS")?.toLongOrNull() ?: 60_000)
     val ctx = AgentContext(
         pairing = pairing,
         status = FakeStatus(started, camera),
@@ -52,6 +57,8 @@ fun main() {
         allowLan = { true },
         camera = camera,
         sms = sms,
+        notifications = notifications,
+        appIcons = FakeNotifications.icons,
     )
     ctx.startStatusTicker(scope, periodMs = 5_000)
     AgentServer(ctx, port).start()
@@ -90,6 +97,7 @@ private class FakeStatus(private val started: Long, private val camera: CameraHu
                 "microphone" to true,
                 "sms" to true,
                 "contacts" to true,
+                "notificationAccess" to true,
                 "postNotifications" to true,
                 "batteryUnrestricted" to true,
                 "hibernationExempt" to false,

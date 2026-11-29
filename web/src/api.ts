@@ -3,6 +3,8 @@ import type {
   CameraSettingsPatch,
   CameraStatus,
   DeviceStatus,
+  AppSummary,
+  NotificationPage,
   SessionInfo,
   SmsMessagePage,
   SmsThreadPage,
@@ -57,6 +59,14 @@ export const api = {
       "GET",
       `/api/sms/threads/${threadId}/messages${before ? `?before=${encodeURIComponent(before)}` : ""}`,
     ),
+  notifications: (before?: string | null, pkg?: string | null) => {
+    const q = new URLSearchParams();
+    if (before) q.set("before", before);
+    if (pkg) q.set("pkg", pkg);
+    const qs = q.toString();
+    return request<NotificationPage>("GET", `/api/notifications${qs ? `?${qs}` : ""}`);
+  },
+  notificationApps: () => request<AppSummary[]>("GET", "/api/notifications/apps"),
 };
 
 /**

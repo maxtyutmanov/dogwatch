@@ -93,6 +93,7 @@ class AndroidStatusProvider(private val context: Context, private val graph: Age
             "microphone" to granted(Manifest.permission.RECORD_AUDIO),
             "sms" to granted(Manifest.permission.READ_SMS),
             "contacts" to granted(Manifest.permission.READ_CONTACTS),
+            "notificationAccess" to NotificationCaptureService.isEnabled(context),
             "postNotifications" to if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 granted(Manifest.permission.POST_NOTIFICATIONS)
             } else {
@@ -115,6 +116,7 @@ class AndroidStatusProvider(private val context: Context, private val graph: Age
         if ((battery.tempC ?: 0.0) >= 42.0) add("The phone is hot (${battery.tempC} °C).")
         if (perms["camera"] == false) add("Camera permission is missing.")
         if (perms["sms"] == false) add("SMS permission is missing, so messages can't be read.")
+        if (perms["notificationAccess"] == false) add("Notification access is off, so new notifications aren't recorded.")
         if (perms["batteryUnrestricted"] == false) add("Set Dogwatch's battery usage to \"Unrestricted\" so Android doesn't stop it.")
         if (perms["hibernationExempt"] == false) add("Turn off \"Pause app activity if unused\" so Android doesn't revoke permissions.")
     }

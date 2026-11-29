@@ -7,6 +7,7 @@ import dogwatch.core.auth.PairingManager
 import dogwatch.core.camera.CameraHub
 import dogwatch.core.events.EventBus
 import dogwatch.core.net.TailnetMonitor
+import dogwatch.core.notifications.NotificationService
 import dogwatch.core.sms.SmsService
 import dogwatch.core.storage.KeyValueStore
 import kotlinx.coroutines.CoroutineScope
@@ -55,6 +56,10 @@ class AgentGraph(app: Context) {
         SmsChangeObserver(app) { service.onStoreChanged() }.register()
     }
 
+    val notifications = NotificationService(SqliteNotificationStore(app), bus, ownPackage = app.packageName).apply {
+        accessGranted = { NotificationCaptureService.isEnabled(app) }
+    }
+
     val agent = AgentContext(
         pairing = pairing,
         status = status,
@@ -64,6 +69,8 @@ class AgentGraph(app: Context) {
         allowLan = { settings.allowLan },
         camera = camera,
         sms = sms,
+        notifications = notifications,
+        appIcons = AndroidAppIcons(app),
     )
 }
 

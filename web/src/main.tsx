@@ -4,9 +4,9 @@ import { api, ApiError, connectEvents, type ConnectionState } from "./api";
 import type { CameraStatus, DeviceStatus } from "./types";
 import { PairView } from "./views/Pair";
 import { StatusView } from "./views/Status";
-import { ComingSoon } from "./views/ComingSoon";
 import { LiveView } from "./views/Live";
 import { MessagesView } from "./views/Messages";
+import { NotificationsView } from "./views/Notifications";
 import { PawIcon } from "./PawIcon";
 import "./style.css";
 
@@ -165,7 +165,7 @@ function App() {
           <MessagesView threadId={threadIdOf(path)} navigate={navigate} onUnauthorized={onUnauthorized} />
         )}
         {route === "/notifications" && (
-          <ComingSoon title="Notifications" milestone="M3" text="A feed of the notifications shown on the phone, from every app." />
+          <NotificationsView accessGranted={status?.permissions.notificationAccess} onUnauthorized={onUnauthorized} />
         )}
       </main>
     </div>

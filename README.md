@@ -4,24 +4,26 @@ Turn an old Android phone left at home into a private remote device you can reac
 
 - 📹 live camera stream: MJPEG now (M1), WebRTC with audio later (M4)
 - ✉️ read SMS, with new messages appearing live (M2)
-- 🔔 read push notifications: *M3*
+- 🔔 read the phone's notifications, with history and live updates (M3)
 
 The phone runs a small agent app that serves a web UI and API. You reach it securely
 from anywhere over [Tailscale](https://tailscale.com), with no cloud backend and no open ports.
 See **[docs/DESIGN.md](docs/DESIGN.md)** for the full design.
 
-**Status: Milestone 2 (SMS).** It covers pairing, the device status page, the setup screen on the phone,
-the camera-after-reboot test, the **Live** tab (live picture from the phone's camera, back/front, Low/HD,
-torch, rotation, snapshots) and the **Messages** tab (the phone's text messages, read-only, with contact
-names if allowed and new messages appearing live). Notifications is a placeholder.
+**Status: Milestone 3 (notifications).** All three v1 features are in:
+- **Live:** a live picture from the phone's camera, with back/front, Low/HD, torch, rotation and snapshots.
+- **Messages:** the phone's text messages, read-only, with contact names if allowed and new messages appearing live.
+- **Notifications:** a 30-day history of the phone's notifications with app icons, a filter by app, and live updates.
+
+There's also pairing, the device status page with Tailscale history, and the setup screen on the phone.
 
 ## Repository layout
 
 | Path | What |
 |------|------|
-| `agent-android/core` | Pure Kotlin: HTTP/WebSocket server (Ktor), pairing and sessions, camera hub and MJPEG streaming, SMS service, audit log, models. Unit-tested on the JVM. |
-| `agent-android/devserver` | Runs the server on a laptop with fake phone data, a test-pattern camera and sample SMS (a new one every 45 s; `DOGWATCH_FAKE_SMS_MS` changes that). |
-| `agent-android/app` | The Android app: foreground service, setup screen, device status, Camera2 driver, SMS reader, camera probe. |
+| `agent-android/core` | Pure Kotlin: HTTP/WebSocket server (Ktor), pairing and sessions, camera hub and MJPEG streaming, SMS service, notification history, audit log, models. Unit-tested on the JVM. |
+| `agent-android/devserver` | Runs the server on a laptop with fake phone data, a test-pattern camera, sample SMS and sample notifications. New ones arrive every 45 s and 60 s; `DOGWATCH_FAKE_SMS_MS` and `DOGWATCH_FAKE_NOTIF_MS` change that. |
+| `agent-android/app` | The Android app: foreground service, setup screen, device status, Camera2 driver, SMS reader, notification listener, Tailscale watchdog, camera probe. |
 | `web` | The viewer web UI (Preact + TypeScript + Vite), bundled into the APK. |
 | `docs/DESIGN.md` | Architecture and milestones. |
 
@@ -48,7 +50,9 @@ names if allowed and new messages appearing live). Notifications is a placeholde
 3. **Install Tailscale** on the phone, sign in, and turn on *Always-on VPN*
    (Settings → Network → VPN → Tailscale ⚙).
 4. **Open Dogwatch** and work through the checklist: camera, microphone, SMS, contacts (optional),
-   notifications, battery *Unrestricted*, and *Pause app activity if unused* off.
+   notifications, **Notification access**, battery *Unrestricted*, and *Pause app activity if unused* off.
+   If the Notification access switch is greyed out, open *App info → ⋮ → Allow restricted settings*
+   and try again.
 5. **On your laptop or phone,** sign in to Tailscale with the same account and scan the QR code
    shown by Dogwatch. The Live view opens.
 

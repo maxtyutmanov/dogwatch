@@ -8,6 +8,7 @@ import android.app.KeyguardManager
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -159,6 +160,13 @@ class SetupActivity : Activity() {
             permissionRow("Notifications", "Shows the \"Dogwatch is running\" status.", Manifest.permission.POST_NOTIFICATIONS)
         }
         row(
+            "Notification access",
+            "To record the phone's notifications for the web page. If the switch is greyed out: " +
+                "App info → ⋮ → Allow restricted settings, then try again.",
+            NotificationCaptureService.isEnabled(this),
+            "Open",
+        ) { openNotificationAccess() }
+        row(
             "Battery: unrestricted",
             "So Android doesn't stop the agent in the background.",
             status.permissions["batteryUnrestricted"] == true,
@@ -287,6 +295,17 @@ class SetupActivity : Activity() {
     private fun requestBatteryExemption() {
         startSafely(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
             || startSafely(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+    }
+
+    private fun openNotificationAccess() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val detail = Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(
+                Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+                ComponentName(this, NotificationCaptureService::class.java).flattenToString(),
+            )
+            if (startSafely(detail)) return
+        }
+        startSafely(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
     }
 
     private fun confirmRotate() {

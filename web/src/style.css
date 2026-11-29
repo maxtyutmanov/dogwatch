@@ -381,19 +381,6 @@ summary:focus-visible {
   border-top: 0;
 }
 
-.coming-soon {
-  text-align: center;
-  padding: 40px 20px;
-}
-.coming-soon .badge {
-  margin: 0 0 12px;
-  background: color-mix(in srgb, var(--accent) 15%, transparent);
-  color: var(--accent);
-}
-.coming-soon p {
-  max-width: 46ch;
-  margin: 0 auto;
-}
 
 .error {
   color: var(--bad);
@@ -762,4 +749,135 @@ summary:focus-visible {
 }
 .outages li:first-child {
   border-top: 0;
+}
+
+/* Notifications */
+.chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: thin;
+}
+.chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.35rem 0.8rem 0.35rem 0.45rem;
+  font-weight: 500;
+  min-height: 40px;
+}
+.chip:first-child {
+  padding-left: 0.9rem;
+}
+.chip.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+}
+.chip-count {
+  font-size: 0.75rem;
+  opacity: 0.75;
+}
+.notif-feed {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.notif {
+  display: flex;
+  gap: 12px;
+  padding: 12px 14px;
+}
+.notif.dismissed {
+  opacity: 0.8;
+}
+.app-icon {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  overflow: hidden;
+  display: inline-grid;
+  place-items: center;
+}
+.app-icon .avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  font-size: 0.95rem;
+}
+.app-icon.small,
+.app-icon.small .avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font-size: 0.7rem;
+}
+.notif-main {
+  flex: 1;
+  min-width: 0;
+}
+.notif-head {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 0.8rem;
+  color: var(--muted);
+  min-width: 0;
+}
+.notif-app {
+  font-weight: 600;
+  color: var(--text);
+}
+.notif-time {
+  margin-left: auto;
+  flex: none;
+}
+.notif-title {
+  font-weight: 600;
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+.notif-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin-top: 2px;
+}
+.notif-text.clamp {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.notif-messages {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+.notif-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 6px;
+  font-size: 0.78rem;
+}
+.on-phone {
+  color: var(--ok);
+}
+.link-button {
+  background: none;
+  color: var(--accent);
+  padding: 0;
+  min-height: 0;
+  font-weight: 600;
+  font-size: 0.8rem;
 }

@@ -125,7 +125,7 @@ function ThreadList({ navigate, onUnauthorized }: Omit<Props, "threadId">) {
   );
 }
 
-function Avatar({ label }: { label: string }) {
+export function Avatar({ label }: { label: string }) {
   const letter = /[\p{L}]/u.exec(label)?.[0]?.toUpperCase() ?? "#";
   let h = 0;
   for (const ch of label) h = (h * 31 + ch.charCodeAt(0)) % 360;

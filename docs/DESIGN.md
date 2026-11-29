@@ -202,7 +202,7 @@ This is **not complex**: about 200 lines of code, so it's in v1.
   so the store upserts by `key` when the content is unchanged and inserts a new row when the text changes.
 - `onNotificationRemoved` stamps `removedAt` so the UI can show dismissed or active status.
 - On startup, `getActiveNotifications()` fills in what is currently on screen.
-- **Storage:** Room table `notification(id, key, pkg, appLabel, title, text, bigText, subText,
+- **Storage:** SQLite table `notification(id, key, pkg, app, title, text, bigText, subText,
   messagesJson, category, postedAt, removedAt)`. Retention: 30 days or 20 000 rows, whichever comes first.
 - App icons are served from `GET /api/apps/{pkg}/icon.png` (rendered from `PackageManager`, cached).
 - **Known limitation:** Android 15+ redacts one-time-password notifications for listener
@@ -243,7 +243,7 @@ All endpoints are under `/api` and require auth (§7).
 | `GET`  | `/api/sms/threads?limit=&before=` | Conversation list (last message, unread count, contact name) |
 | `GET`  | `/api/sms/threads/{threadId}/messages?limit=&before=` | Messages in a thread |
 | `GET`  | `/api/notifications?limit=&before=&pkg=` | Notification history |
-| `GET`  | `/api/notifications/active` | Currently shown notifications |
+| `GET`  | `/api/notifications/apps` | Apps that posted notifications, with counts (for the filter) |
 | `GET`  | `/api/apps/{pkg}/icon.png` | App icon |
 
 Event envelope over the WebSocket: `{"type": "sms.received", "ts": 1730000000000, "data": {…}}`.
@@ -308,7 +308,7 @@ This toolkit gives remote access to your **SMS (including bank and 2FA codes)** 
 | Agent language | Kotlin, coroutines | Standard for Android |
 | Embedded server | Ktor (CIO engine) | Runs on Android, has WebSockets, coroutine-native. (NanoHTTPD is simpler but its WebSocket support is weaker.) |
 | WebRTC | `io.getstream:stream-webrtc-android` (maintained build of Google's libwebrtc) | Hardware encoders, `Camera2Capturer` |
-| Storage | Room (SQLite) | Notification history, audit log |
+| Storage | Plain SQLite (`SQLiteOpenHelper`) | Notification history. Chose this over Room to avoid an annotation processor whose version must track Kotlin's. The store sits behind an interface, so the logic is tested on the JVM. |
 | Viewer UI | TypeScript + Preact + Vite | Small bundle, fast to build, ships inside the APK |
 | Connectivity | Tailscale | Mesh VPN, free personal plan, no server to run |
 | Build | Gradle; a Gradle task runs `npm run build` in `web/` and copies the output to assets | One artifact to install |
@@ -321,7 +321,7 @@ This toolkit gives remote access to your **SMS (including bank and 2FA codes)** 
 | **M0** ✅ code done, awaiting on-device test | Skeleton: `AgentService`, Ktor, pairing auth, `/api/status`, web shell, setup wizard. **Spike** on the camera-after-reboot behavior (§8): the agent probes the camera at every start and reports the result. | Status page loads on a laptop over Tailscale after pairing by QR |
 | **M1** ✅ code done, awaiting on-device test | Camera v0: `CameraHub` (one camera owner, reference-counted, closes 10 s after the last viewer, retries, thermal limits), Camera2 driver, snapshot, MJPEG, lens/quality/torch/rotation | Live picture of the dog in the browser |
 | **M2** ✅ code done, awaiting on-device test | SMS: `SmsService` (conversations grouped in code and cached until the store changes, keyset paging, change observer → live events), contact names, Messages view | A new SMS appears in the browser within 2 s |
-| **M3** | Notifications: listener, store, feed, icons | A WhatsApp or Telegram message shows up in the feed |
+| **M3** ✅ code done, awaiting on-device test | Notifications: listener, `NotificationService` (noise filter, update folding, chat-message dedup), SQLite store with retention, feed with app filter and icons | A WhatsApp or Telegram message shows up in the feed |
 | **M4** | Camera v1: WebRTC (WHEP), audio, profiles, lens switch | Under 1 s latency over mobile data, audio works |
 | **M5** | Hardening: boot restart, watchdog, thermal throttling, audit log, session revoke | 7 days of unattended uptime with no manual action |
 
