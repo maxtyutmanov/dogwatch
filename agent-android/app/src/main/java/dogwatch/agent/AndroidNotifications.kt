@@ -42,24 +42,53 @@ class NotificationCaptureService : NotificationListenerService() {
 
     override fun onListenerConnected() {
         Log.i(TAG, "listener connected")
+        graph.notifications.listenerConnected = true
         val active = try {
             activeNotifications?.mapNotNull { capture(it) }.orEmpty()
         } catch (e: Exception) {
             Log.w(TAG, "can't read active notifications", e)
             emptyList()
         }
-        graph.scope.launch(serial) { graph.notifications.syncActive(active) }
+        run("sync") { graph.notifications.syncActive(active) }
+    }
+
+    override fun onListenerDisconnected() {
+        Log.w(TAG, "listener disconnected; asking Android to rebind")
+        graph.notifications.listenerConnected = false
+        requestRebindSafely(this)
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
+        Log.d(TAG, "posted by ${sbn.packageName}")
         val captured = capture(sbn) ?: return
-        graph.scope.launch(serial) { graph.notifications.onPosted(captured) }
+        run("posted") { graph.notifications.onPosted(captured) }
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
         val key = sbn.key
         val at = System.currentTimeMillis()
-        graph.scope.launch(serial) { graph.notifications.onRemoved(key, at) }
+        run("removed") { graph.notifications.onRemoved(key, at) }
+    }
+
+    /** Runs [block] on the serial background thread; a failure is logged, never lost or fatal. */
+    private fun run(what: String, block: () -> Unit) {
+        graph.scope.launch(serial) {
+            try {
+                block()
+            } catch (e: Exception) {
+                Log.e(TAG, "failed to handle $what", e)
+            }
+        }
+    }
+
+    /** True if other, non-summary notifications of the same group are currently shown. */
+    private fun hasVisibleChildren(sbn: StatusBarNotification): Boolean = try {
+        activeNotifications.orEmpty().any {
+            it.key != sbn.key && it.packageName == sbn.packageName && it.groupKey == sbn.groupKey &&
+                it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0
+        }
+    } catch (e: Exception) {
+        false
     }
 
     private fun capture(sbn: StatusBarNotification): CapturedNotification? = try {
@@ -80,7 +109,8 @@ class NotificationCaptureService : NotificationListenerService() {
             postedAt = sbn.postTime,
             ongoing = sbn.isOngoing,
             foregroundService = n.flags and Notification.FLAG_FOREGROUND_SERVICE != 0,
-            groupSummary = n.flags and Notification.FLAG_GROUP_SUMMARY != 0,
+            groupSummary = n.flags and Notification.FLAG_GROUP_SUMMARY != 0 && hasVisibleChildren(sbn),
+            tickerText = n.tickerText?.toString(),
         )
     } catch (e: Exception) {
         Log.w(TAG, "can't read notification from ${sbn.packageName}", e)
@@ -108,6 +138,15 @@ class NotificationCaptureService : NotificationListenerService() {
 
     companion object {
         private const val TAG = "NotificationCapture"
+
+        /** Asks Android to (re)bind the listener; used when access is granted but it isn't connected. */
+        fun requestRebindSafely(context: Context) {
+            try {
+                requestRebind(ComponentName(context, NotificationCaptureService::class.java))
+            } catch (e: Exception) {
+                Log.w(TAG, "requestRebind failed", e)
+            }
+        }
 
         /** Whether the user has granted this app *Notification access*. */
         fun isEnabled(context: Context): Boolean {

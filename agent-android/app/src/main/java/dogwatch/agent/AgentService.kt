@@ -55,6 +55,7 @@ class AgentService : Service() {
             ticker = graph.agent.startStatusTicker(scope)
             scope.launch { probeCamera(startedFrom) }
             scope.launch { watchTailscale() }
+            scope.launch { watchNotificationListener() }
             // Make it visible on the phone when someone is watching (DESIGN.md §7).
             scope.launch {
                 graph.camera.status.map { it.viewers }.distinctUntilChanged().collect { viewers ->
@@ -103,6 +104,21 @@ class AgentService : Service() {
         graph.probes.add(CameraProbeResult(System.currentTimeMillis(), startedFrom, result))
         runCatching { graph.status.current() }.onSuccess {
             graph.agent.bus.publish("status", DogwatchJson.encodeToJsonElement(DeviceStatus.serializer(), it))
+        }
+    }
+
+    /**
+     * Android can leave Notification access granted but the listener unbound (e.g. after an app
+     * update). Ask it to rebind, at most every 5 minutes.
+     */
+    private suspend fun watchNotificationListener() {
+        delay(30_000) // give Android time to bind it after start
+        while (true) {
+            if (NotificationCaptureService.isEnabled(this) && !graph.notifications.listenerConnected) {
+                Log.w(TAG, "Notification access granted but listener not connected; requesting rebind")
+                NotificationCaptureService.requestRebindSafely(this)
+            }
+            delay(5 * 60_000)
         }
     }
 

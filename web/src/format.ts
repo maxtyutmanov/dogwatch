@@ -40,6 +40,7 @@ export const PERMISSION_LABELS: Record<string, string> = {
   microphone: "Microphone",
   sms: "Read SMS",
   contacts: "Contacts (names in Messages)",
+  notificationAccess: "Notification access",
   postNotifications: "Show notifications",
   batteryUnrestricted: "Battery: unrestricted",
   hibernationExempt: "Never pause when unused",

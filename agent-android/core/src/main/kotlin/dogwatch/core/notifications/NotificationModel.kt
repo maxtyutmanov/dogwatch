@@ -48,7 +48,13 @@ data class CapturedNotification(
     val postedAt: Long,
     val ongoing: Boolean,
     val foregroundService: Boolean,
+    /**
+     * A group summary whose children are also on screen (those are recorded instead). A summary
+     * without visible children is passed with this false, since it is the only copy.
+     */
     val groupSummary: Boolean,
+    /** Accessibility/ticker text, used when an app draws its own layout and sets no title or text. */
+    val tickerText: String? = null,
 )
 
 @Serializable
@@ -86,3 +92,20 @@ interface NotificationStore {
     /** Deletes rows posted before [olderThan] and keeps at most [maxRows] newest. */
     fun prune(olderThan: Long, maxRows: Int)
 }
+
+/** What happened to one notification the listener saw (for the Status page's diagnostics). */
+@Serializable
+data class SeenNotification(val pkg: String, val app: String, val at: Long, val outcome: String)
+
+/** Health of notification capture, shown on the Status page. */
+@Serializable
+data class NotificationDiagnostics(
+    /** The user granted Notification access. */
+    val accessGranted: Boolean,
+    /** Android has actually bound our listener (it can be granted but not bound). */
+    val listenerConnected: Boolean,
+    /** When the listener last received anything, epoch millis. */
+    val lastEventAt: Long? = null,
+    /** The last 20 notifications seen, newest first, and what was done with each. */
+    val recent: List<SeenNotification> = emptyList(),
+)

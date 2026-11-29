@@ -46,11 +46,12 @@ fun main() {
     val sms = SmsService(smsSource, FakeSms.names, bus, scope).also { it.start() }
     FakeSms.simulateIncoming(scope, smsSource, smsIds, sms, everyMs = System.getenv("DOGWATCH_FAKE_SMS_MS")?.toLongOrNull() ?: 45_000)
     val notifications = NotificationService(InMemoryNotificationStore(), bus, ownPackage = "dogwatch")
+    notifications.listenerConnected = true
     FakeNotifications.seed(notifications)
     FakeNotifications.simulate(scope, notifications, everyMs = System.getenv("DOGWATCH_FAKE_NOTIF_MS")?.toLongOrNull() ?: 60_000)
     val ctx = AgentContext(
         pairing = pairing,
-        status = FakeStatus(started, camera),
+        status = FakeStatus(started, camera, notifications),
         web = DirectoryWebAssets(webDir),
         version = "dev",
         bus = bus,
@@ -76,7 +77,7 @@ class DirectoryWebAssets(private val root: File) : WebAssets {
     }
 }
 
-private class FakeStatus(private val started: Long, private val camera: CameraHub) : StatusProvider {
+private class FakeStatus(private val started: Long, private val camera: CameraHub, private val notifications: NotificationService) : StatusProvider {
     override suspend fun current(): DeviceStatus {
         val now = System.currentTimeMillis()
         val t = (now / 1000) % 60
@@ -102,6 +103,7 @@ private class FakeStatus(private val started: Long, private val camera: CameraHu
                 "batteryUnrestricted" to true,
                 "hibernationExempt" to false,
             ),
+            notificationCapture = notifications.diagnostics(),
             camera = camera.currentStatus().copy(
                 lastOpenProbe = CameraProbeResult(at = started, startedFrom = "boot", result = "opened"),
             ),

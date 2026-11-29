@@ -1,7 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { api, ApiError } from "../api";
-import { ago, browserName, duration, megabytes, PERMISSION_LABELS, wifiQuality } from "../format";
-import type { CameraProbeResult, DeviceStatus, SessionInfo, TailnetOutage } from "../types";
+import { ago, browserName, duration, megabytes, PERMISSION_LABELS, timeOfDay, wifiQuality } from "../format";
+import type { CameraProbeResult, DeviceStatus, NotificationDiagnostics, SessionInfo, TailnetOutage } from "../types";
 
 interface Props {
   status: DeviceStatus | null;
@@ -70,6 +70,8 @@ export function StatusView({ status, onUnauthorized }: Props) {
         </dl>
       </section>
 
+      {status.notificationCapture && <NotificationCapture d={status.notificationCapture} />}
+
       <TailscaleHistory outages={network.tailnetOutages ?? []} />
 
       <section class="card">
@@ -95,6 +97,38 @@ export function StatusView({ status, onUnauthorized }: Props) {
 
       <Sessions onUnauthorized={onUnauthorized} />
     </div>
+  );
+}
+
+function NotificationCapture({ d }: { d: NotificationDiagnostics }) {
+  const state = !d.accessGranted
+    ? { ok: false, text: "Notification access is off on the phone." }
+    : !d.listenerConnected
+      ? { ok: false, text: "Access is on, but Android hasn't connected Dogwatch's listener. Try turning Notification access off and on." }
+      : { ok: true, text: "Listening." };
+  return (
+    <section class="card">
+      <h2>Notification capture</h2>
+      <p class={state.ok ? "probe ok" : "probe bad"}>
+        <b>{state.text}</b>
+        {d.lastEventAt && <span class="muted"> · last notification {ago(d.lastEventAt)}</span>}
+      </p>
+      {d.recent.length > 0 && (
+        <>
+          <p class="muted small">What happened to the most recent notifications:</p>
+          <ul class="outages">
+            {d.recent.map((n) => (
+              <li>
+                <span>
+                  {n.app} <span class="muted small">· {timeOfDay(n.at)}</span>
+                </span>
+                <span class={n.outcome.startsWith("ignored") ? "muted small" : "small"}>{n.outcome}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
   );
 }
 

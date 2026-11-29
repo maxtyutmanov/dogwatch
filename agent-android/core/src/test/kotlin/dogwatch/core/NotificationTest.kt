@@ -76,15 +76,55 @@ class NotificationServiceTest {
     private fun all() = service.list(100, null, null).notifications
 
     @Test
-    fun filtersNoise() {
+    fun filtersNoiseAndExplainsWhy() {
         service.onPosted(cap(pkg = "me.dogwatch"))
         service.onPosted(cap(key = "media", ongoing = true))
-        service.onPosted(cap(key = "fgs", fgs = true))
+        service.onPosted(cap(key = "fgs", fgs = true, ongoing = true))
         service.onPosted(cap(key = "sum", summary = true))
-        service.onPosted(cap(key = "empty", title = " ", text = null))
         assertTrue(all().isEmpty())
         service.onPosted(cap())
         assertEquals(1, all().size)
+
+        val d = service.diagnostics()
+        assertEquals(
+            listOf(
+                "recorded",
+                "ignored: group summary (its items are recorded)",
+                "ignored: app's running-in-background notice",
+                "ignored: ongoing (media, navigation, progress…)",
+                "ignored: Dogwatch's own",
+            ),
+            d.recent.map { it.outcome },
+        )
+        assertEquals(now, d.lastEventAt)
+        service.onPosted(cap())
+        assertEquals("unchanged update", service.diagnostics().recent.first().outcome)
+    }
+
+    @Test
+    fun notificationsWithoutTextAreStillRecorded() {
+        // An app drawing its own layout: no title/text, but a ticker.
+        service.onPosted(cap(key = "bank", pkg = "com.bank", title = null, text = null).copy(tickerText = "Purchase 500 ₽"))
+        // No text at all: still recorded, so it's visible that the app posted something.
+        service.onPosted(cap(key = "blank", pkg = "com.blank", title = " ", text = null))
+        val rows = all().associateBy { it.key }
+        assertEquals("Purchase 500 ₽", rows["bank"]!!.text)
+        assertTrue(rows.containsKey("blank"))
+        assertEquals(
+            listOf("recorded (no readable text)", "recorded"),
+            service.diagnostics().recent.map { it.outcome },
+        )
+    }
+
+    @Test
+    fun diagnosticsReportListenerState() {
+        service.accessGranted = { false }
+        assertEquals(false, service.diagnostics().accessGranted)
+        assertEquals(false, service.diagnostics().listenerConnected)
+        service.listenerConnected = true
+        assertEquals(true, service.diagnostics().listenerConnected)
+        repeat(25) { service.onPosted(cap(key = "k$it", text = "t$it")) }
+        assertEquals(20, service.diagnostics().recent.size, "keeps the last 20")
     }
 
     @Test

@@ -8,10 +8,12 @@ import { Avatar } from "./Messages";
 interface Props {
   /** From the phone's status; undefined while unknown. */
   accessGranted: boolean | undefined;
+  /** Whether Android has bound the listener; undefined while unknown. */
+  listenerConnected: boolean | undefined;
   onUnauthorized: () => void;
 }
 
-export function NotificationsView({ accessGranted, onUnauthorized }: Props) {
+export function NotificationsView({ accessGranted, listenerConnected, onUnauthorized }: Props) {
   const [items, setItems] = useState<AppNotification[] | null>(null);
   const [next, setNext] = useState<string | null>(null);
   const [apps, setApps] = useState<AppSummary[]>([]);
@@ -89,6 +91,14 @@ export function NotificationsView({ accessGranted, onUnauthorized }: Props) {
         </section>
       )}
 
+      {accessGranted === true && listenerConnected === false && (
+        <section class="banner" role="status">
+          <b>Notification access is on, but Android hasn't connected Dogwatch's listener.</b> New notifications aren't
+          being recorded. Dogwatch asks Android to reconnect it; if this stays, turn Notification access off and on
+          again on the phone.
+        </section>
+      )}
+
       {apps.length > 1 && (
         <div class="chips" role="radiogroup" aria-label="Filter by app">
           <button role="radio" aria-checked={filter == null} class={filter == null ? "chip active" : "chip"} onClick={() => setFilter(null)}>
@@ -156,6 +166,7 @@ function NotificationCard({ n, superseded }: { n: AppNotification; superseded: b
         </div>
         {n.title && <div class="notif-title">{n.title}</div>}
         {body && <div class={expanded ? "notif-text" : "notif-text clamp"}>{body}</div>}
+        {!n.title && !body && n.messages.length === 0 && <div class="muted small">(no readable text)</div>}
         {n.messages.length > 0 && (
           <ul class="notif-messages">
             {n.messages.map((m) => (

@@ -10,6 +10,7 @@ import dogwatch.core.net.TailnetMonitor
 import dogwatch.core.notifications.NotificationService
 import dogwatch.core.sms.SmsService
 import dogwatch.core.storage.KeyValueStore
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -35,7 +36,10 @@ class AgentGraph(app: Context) {
     @Volatile var serverError: String? = null
 
     /** Lives as long as the process. */
-    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val scope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Default +
+            CoroutineExceptionHandler { _, e -> android.util.Log.e("Dogwatch", "background task failed", e) },
+    )
     val bus = EventBus()
 
     /** Tailscale outage history and reconnect decisions; fed by [AgentService]'s watchdog. */

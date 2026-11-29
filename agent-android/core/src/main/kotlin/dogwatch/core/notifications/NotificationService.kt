@@ -30,10 +30,43 @@ class NotificationService(
     /** Whether the platform currently lets us read notifications (e.g. Android's Notification access). */
     @Volatile var accessGranted: () -> Boolean = { true }
 
+    /** Set by the platform listener when Android binds / unbinds it. */
+    @Volatile var listenerConnected = false
+
+    private val recent = ArrayDeque<SeenNotification>()
+    @Volatile private var lastEventAt: Long? = null
+
+    fun diagnostics() = synchronized(recent) {
+        NotificationDiagnostics(accessGranted(), listenerConnected, lastEventAt, recent.toList())
+    }
+
+    private fun seen(c: CapturedNotification, outcome: String) {
+        lastEventAt = clock()
+        synchronized(recent) {
+            recent.addFirst(SeenNotification(c.pkg, c.app, c.postedAt, outcome))
+            while (recent.size > 20) recent.removeLast()
+        }
+    }
+
     @Synchronized
     fun onPosted(c: CapturedNotification) {
-        if (c.pkg == ownPackage || c.ongoing || c.foregroundService || c.groupSummary) return
-        if (listOf(c.title, c.text, c.bigText).all { it.isNullOrBlank() } && c.messages.isEmpty()) return
+        val skip = when {
+            c.pkg == ownPackage -> "ignored: Dogwatch's own"
+            c.foregroundService -> "ignored: app's running-in-background notice"
+            c.ongoing -> "ignored: ongoing (media, navigation, progress…)"
+            c.groupSummary -> "ignored: group summary (its items are recorded)"
+            else -> null
+        }
+        if (skip != null) return seen(c, skip)
+        val ticker = c.tickerText?.trim()?.ifEmpty { null }
+        val noText = listOf(c.title, c.text, c.bigText).all { it.isNullOrBlank() } && c.messages.isEmpty()
+        // Apps that draw their own layout may set no title/text: fall back to the ticker text,
+        // and record it anyway, so it's at least visible that the app posted something.
+        val n = if (noText) c.copy(text = ticker) else c
+        recordPosted(n, if (noText && ticker == null) "recorded (no readable text)" else "recorded")
+    }
+
+    private fun recordPosted(c: CapturedNotification, recordedOutcome: String) {
 
         val prev = store.latestForKey(c.key)
         val newMessages = if (c.messages.isEmpty()) emptyList() else {
@@ -48,6 +81,9 @@ class NotificationService(
                 val revived = prev.copy(removedAt = null)
                 store.update(revived)
                 publishPosted(revived)
+                seen(c, "shown again")
+            } else {
+                seen(c, "unchanged update")
             }
             return
         }
@@ -69,6 +105,7 @@ class NotificationService(
             ),
         )
         publishPosted(row)
+        seen(c, recordedOutcome)
         pruneIfDue()
     }
 

@@ -15,6 +15,7 @@ export interface DeviceStatus {
   agentUptimeSec: number;
   permissions: Record<string, boolean>;
   camera: CameraStatus;
+  notificationCapture: NotificationDiagnostics | null;
   warnings: string[];
   agentVersion: string;
 }
@@ -145,4 +146,18 @@ export interface AppSummary {
 export interface NotificationRemoved {
   key: string;
   at: number;
+}
+
+export interface SeenNotification {
+  pkg: string;
+  app: string;
+  at: number;
+  outcome: string;
+}
+
+export interface NotificationDiagnostics {
+  accessGranted: boolean;
+  listenerConnected: boolean;
+  lastEventAt: number | null;
+  recent: SeenNotification[];
 }

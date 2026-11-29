@@ -165,7 +165,11 @@ function App() {
           <MessagesView threadId={threadIdOf(path)} navigate={navigate} onUnauthorized={onUnauthorized} />
         )}
         {route === "/notifications" && (
-          <NotificationsView accessGranted={status?.permissions.notificationAccess} onUnauthorized={onUnauthorized} />
+          <NotificationsView
+            accessGranted={status?.permissions.notificationAccess}
+            listenerConnected={status?.notificationCapture?.listenerConnected}
+            onUnauthorized={onUnauthorized}
+          />
         )}
       </main>
     </div>

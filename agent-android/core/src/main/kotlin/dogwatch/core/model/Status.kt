@@ -1,6 +1,7 @@
 package dogwatch.core.model
 
 import dogwatch.core.net.TailnetOutage
+import dogwatch.core.notifications.NotificationDiagnostics
 import kotlinx.serialization.Serializable
 
 /** Snapshot of the home phone's health, returned by `GET /api/status` and pushed over `/api/events`. */
@@ -14,6 +15,8 @@ data class DeviceStatus(
     val agentUptimeSec: Long,
     val permissions: Map<String, Boolean>,
     val camera: CameraStatus,
+    /** Notification capture health (null where there's no notification support). */
+    val notificationCapture: NotificationDiagnostics? = null,
     val warnings: List<String> = emptyList(),
     val agentVersion: String,
 )
