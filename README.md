@@ -33,8 +33,18 @@ names if allowed and new messages appearing live). Notifications is a placeholde
    ```sh
    adb install -r app-debug.apk
    ```
-   Android 13 blocks some settings for apps installed from a browser or file manager.
-   Installing with `adb` avoids that.
+   **Don't install by opening the APK on the phone.** Google Play Protect blocks apps that ask for
+   SMS access (and, from M3, notification access) when they're installed from a browser, chat app
+   or file manager. The dialog says *"App blocked to protect your device"*. Android 13 also blocks some
+   settings for apps installed that way. Installing with `adb` avoids both.
+   - **USB:** *Settings → About phone →* tap *Build number* 7 times, then turn on
+     *Developer options → USB debugging*, connect the phone and accept the prompt.
+   - **No cable (Android 11+):** *Developer options → Wireless debugging → Pair device with pairing code*,
+     then on a computer on the same Wi-Fi: `adb pair <ip>:<pairing-port>` (enter the code),
+     `adb connect <ip>:<port>`, `adb install -r app-debug.apk`.
+   - If `adb install` says the package conflicts or signatures don't match, a build signed with another
+     key is already installed: `adb uninstall io.github.maxtyutmanov.dogwatch` first, or set up the
+     stable signing key below so that updates install in place.
 3. **Install Tailscale** on the phone, sign in, and turn on *Always-on VPN*
    (Settings → Network → VPN → Tailscale ⚙).
 4. **Open Dogwatch** and work through the checklist: camera, microphone, SMS, contacts (optional),
