@@ -16,6 +16,7 @@ export interface DeviceStatus {
   permissions: Record<string, boolean>;
   camera: CameraStatus;
   notificationCapture: NotificationDiagnostics | null;
+  agentHistory: AgentHistory | null;
   warnings: string[];
   agentVersion: string;
 }
@@ -160,4 +161,10 @@ export interface NotificationDiagnostics {
   listenerConnected: boolean;
   lastEventAt: number | null;
   recent: SeenNotification[];
+}
+
+export interface AgentHistory {
+  starts: { at: number; from: string }[];
+  exits: { at: number; reason: string; label: string; description: string | null }[];
+  lastCrash: { at: number; message: string } | null;
 }

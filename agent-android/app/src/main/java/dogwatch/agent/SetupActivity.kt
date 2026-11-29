@@ -182,6 +182,16 @@ class SetupActivity : Activity() {
                 startSafely(Intent(Intent.ACTION_AUTO_REVOKE_PERMISSIONS, Uri.fromParts("package", packageName, null)))
             }
         }
+        VendorSettings.current()?.let { vendor ->
+            // Can't be detected, so it's shown as optional with the steps for this brand.
+            row(
+                "${vendor.name}: allow running in the background",
+                vendor.hint + " Guide: ${VendorSettings.guideUrl(vendor)}",
+                ok = false,
+                actionLabel = "Open",
+                optional = true,
+            ) { VendorSettings.open(this, vendor) }
+        }
         row(
             "Plugged in",
             "The phone should stay on the charger.",

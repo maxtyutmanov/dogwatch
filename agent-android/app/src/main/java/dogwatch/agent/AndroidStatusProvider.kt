@@ -14,6 +14,7 @@ import android.os.Build
 import android.os.PowerManager
 import android.os.StatFs
 import android.os.SystemClock
+import dogwatch.core.model.AgentHistory
 import dogwatch.core.model.BatteryStatus
 import dogwatch.core.model.DeviceInfo
 import dogwatch.core.model.DeviceStatus
@@ -43,6 +44,7 @@ class AndroidStatusProvider(private val context: Context, private val graph: Age
             permissions = permissions,
             camera = graph.camera.currentStatus().copy(lastOpenProbe = graph.probes.latest()),
             notificationCapture = graph.notifications.diagnostics(),
+            agentHistory = AgentHistory(graph.starts.all(), ProcessHistory.exits(context), CrashRecorder.last(context)),
             warnings = warnings(battery, network, permissions),
             agentVersion = BuildConfig.VERSION_NAME,
         )

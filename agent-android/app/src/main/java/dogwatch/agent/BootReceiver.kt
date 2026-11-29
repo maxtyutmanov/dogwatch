@@ -20,10 +20,6 @@ class BootReceiver : BroadcastReceiver() {
             else -> return
         }
         Log.i("BootReceiver", "Starting agent ($from)")
-        try {
-            AgentService.start(context, from)
-        } catch (e: Exception) {
-            Log.e("BootReceiver", "Couldn't start agent", e)
-        }
+        AgentService.start(context, from)
     }
 }

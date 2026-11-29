@@ -2,7 +2,10 @@ package dogwatch.dev
 
 import dogwatch.core.auth.InMemorySecretStore
 import dogwatch.core.auth.PairingManager
+import dogwatch.core.model.AgentHistory
+import dogwatch.core.model.AgentStart
 import dogwatch.core.model.BatteryStatus
+import dogwatch.core.model.ProcessExit
 import dogwatch.core.model.CameraProbeResult
 import dogwatch.core.model.DeviceInfo
 import dogwatch.core.model.DeviceStatus
@@ -104,6 +107,10 @@ private class FakeStatus(private val started: Long, private val camera: CameraHu
                 "hibernationExempt" to false,
             ),
             notificationCapture = notifications.diagnostics(),
+            agentHistory = AgentHistory(
+                starts = listOf(AgentStart(started, "keepalive"), AgentStart(started - 26 * 3_600_000L, "boot")),
+                exits = listOf(ProcessExit(started - 5 * 60_000L, "other", "Killed by the system (other), often the phone maker's battery manager")),
+            ),
             camera = camera.currentStatus().copy(
                 lastOpenProbe = CameraProbeResult(at = started, startedFrom = "boot", result = "opened"),
             ),

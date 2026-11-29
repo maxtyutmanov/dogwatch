@@ -15,6 +15,7 @@ import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import android.util.Log
+import dogwatch.core.model.AgentStart
 import dogwatch.core.model.CameraProbeResult
 import dogwatch.core.model.DeviceStatus
 import dogwatch.core.server.AgentServer
@@ -50,6 +51,7 @@ class AgentService : Service() {
 
         if (server == null) {
             graph.serviceStartedAt = System.currentTimeMillis()
+            graph.starts.record(AgentStart(graph.serviceStartedAt, startedFrom))
             acquireLocks()
             startServer()
             ticker = graph.agent.startStatusTicker(scope)
@@ -209,9 +211,17 @@ class AgentService : Service() {
         private const val NOTIFICATION_ID = 1
         const val EXTRA_STARTED_FROM = "startedFrom"
 
-        fun start(context: Context, startedFrom: String) {
+        /**
+         * Starts (or pokes) the service. Returns false if Android refused, e.g. a background start
+         * while the app isn't exempt from battery optimisation.
+         */
+        fun start(context: Context, startedFrom: String): Boolean = try {
             val intent = Intent(context, AgentService::class.java).putExtra(EXTRA_STARTED_FROM, startedFrom)
             context.startForegroundService(intent)
+            true
+        } catch (e: Exception) {
+            Log.e(TAG, "can't start agent service ($startedFrom)", e)
+            false
         }
     }
 }

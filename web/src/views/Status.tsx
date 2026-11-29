@@ -1,7 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { api, ApiError } from "../api";
 import { ago, browserName, duration, megabytes, PERMISSION_LABELS, timeOfDay, wifiQuality } from "../format";
-import type { CameraProbeResult, DeviceStatus, NotificationDiagnostics, SessionInfo, TailnetOutage } from "../types";
+import type { AgentHistory, CameraProbeResult, DeviceStatus, NotificationDiagnostics, SessionInfo, TailnetOutage } from "../types";
 
 interface Props {
   status: DeviceStatus | null;
@@ -74,6 +74,8 @@ export function StatusView({ status, onUnauthorized }: Props) {
 
       <TailscaleHistory outages={network.tailnetOutages ?? []} />
 
+      {status.agentHistory && <RestartHistory h={status.agentHistory} />}
+
       <section class="card">
         <h2>Permissions</h2>
         <ul class="checklist">
@@ -128,6 +130,51 @@ function NotificationCapture({ d }: { d: NotificationDiagnostics }) {
           </ul>
         </>
       )}
+    </section>
+  );
+}
+
+const START_LABEL: Record<string, string> = {
+  activity: "Started from the app",
+  boot: "Started after the phone booted",
+  update: "Started after an app update",
+  "system-restart": "Restarted by Android",
+  keepalive: "Restarted by Dogwatch's 15-minute check",
+  listener: "Restarted when Android reconnected notification access",
+};
+
+function RestartHistory({ h }: { h: AgentHistory }) {
+  const events = [
+    ...h.starts.map((s) => ({ at: s.at, ok: true, text: START_LABEL[s.from] ?? `Started (${s.from})`, detail: null as string | null })),
+    ...h.exits
+      .filter((e) => e.reason !== "package-updated" && e.reason !== "package-state-change")
+      .map((e) => ({ at: e.at, ok: false, text: e.label, detail: e.description })),
+  ]
+    .sort((a, b) => b.at - a.at)
+    .slice(0, 12);
+  return (
+    <section class="card">
+      <h2>Agent restarts</h2>
+      <p class="muted small">
+        When Dogwatch was stopped on the phone and how it came back. Red entries are Android's own record of why it
+        stopped.
+      </p>
+      {h.lastCrash && (
+        <p class="probe bad small">
+          <b>Last crash {ago(h.lastCrash.at)}:</b> <code class="crash">{h.lastCrash.message}</code>
+        </p>
+      )}
+      <ul class="outages">
+        {events.map((e) => (
+          <li>
+            <span class={e.ok ? "" : "error"}>{e.text}</span>
+            <span class="muted small">
+              {new Date(e.at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}
+              {e.detail && ` · ${e.detail}`}
+            </span>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

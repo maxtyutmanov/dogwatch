@@ -17,6 +17,8 @@ data class DeviceStatus(
     val camera: CameraStatus,
     /** Notification capture health (null where there's no notification support). */
     val notificationCapture: NotificationDiagnostics? = null,
+    /** Agent starts and why earlier runs ended (null where not tracked). */
+    val agentHistory: AgentHistory? = null,
     val warnings: List<String> = emptyList(),
     val agentVersion: String,
 )

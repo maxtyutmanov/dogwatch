@@ -6,6 +6,7 @@ import android.content.res.AssetManager
 import dogwatch.core.auth.PairingManager
 import dogwatch.core.camera.CameraHub
 import dogwatch.core.events.EventBus
+import dogwatch.core.model.StartLog
 import dogwatch.core.net.TailnetMonitor
 import dogwatch.core.notifications.NotificationService
 import dogwatch.core.sms.SmsService
@@ -19,6 +20,12 @@ import dogwatch.core.server.WebAssets
 
 class DogwatchApp : Application() {
     val graph: AgentGraph by lazy { AgentGraph(this) }
+
+    override fun onCreate() {
+        super.onCreate()
+        CrashRecorder.install(this)
+        KeepAlive.schedule(this)
+    }
 }
 
 val Context.graph: AgentGraph get() = (applicationContext as DogwatchApp).graph
@@ -41,6 +48,9 @@ class AgentGraph(app: Context) {
             CoroutineExceptionHandler { _, e -> android.util.Log.e("Dogwatch", "background task failed", e) },
     )
     val bus = EventBus()
+
+    /** When the agent service started, and from what (Status page: restart history). */
+    val starts = StartLog(PrefsKeyValueStore(app, "agent"))
 
     /** Tailscale outage history and reconnect decisions; fed by [AgentService]'s watchdog. */
     val tailnet = TailnetMonitor(PrefsKeyValueStore(app, "tailscale"))

@@ -881,3 +881,8 @@ summary:focus-visible {
   font-weight: 600;
   font-size: 0.8rem;
 }
+
+.crash {
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}

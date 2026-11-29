@@ -43,6 +43,9 @@ class NotificationCaptureService : NotificationListenerService() {
     override fun onListenerConnected() {
         Log.i(TAG, "listener connected")
         graph.notifications.listenerConnected = true
+        // Android rebinds the listener even after the app's process was killed, which restarts the
+        // process: use that to bring the agent back too.
+        if (graph.serviceStartedAt == 0L) AgentService.start(this, "listener")
         val active = try {
             activeNotifications?.mapNotNull { capture(it) }.orEmpty()
         } catch (e: Exception) {
