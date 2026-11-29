@@ -83,6 +83,7 @@ class AndroidStatusProvider(private val context: Context, private val graph: Age
             wifiRssi = rssi,
             tailnetAddress = tailnetAddress(),
             tailscaleInstalled = isInstalled("com.tailscale.ipn"),
+            tailnetOutages = graph.tailnet.outages(),
         )
     }
 

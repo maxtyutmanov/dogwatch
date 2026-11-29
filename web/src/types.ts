@@ -8,6 +8,7 @@ export interface DeviceStatus {
     wifiRssi: number | null;
     tailnetAddress: string | null;
     tailscaleInstalled: boolean;
+    tailnetOutages: TailnetOutage[];
   };
   storageFreeMb: number;
   deviceUptimeSec: number;
@@ -98,4 +99,10 @@ export interface SmsMessagePage {
 export interface SmsEvent {
   message: SmsMessage;
   thread: SmsThread | null;
+}
+
+export interface TailnetOutage {
+  start: number;
+  end: number | null;
+  reconnectAttempts: number;
 }

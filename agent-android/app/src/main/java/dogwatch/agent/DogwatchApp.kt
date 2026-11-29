@@ -6,6 +6,7 @@ import android.content.res.AssetManager
 import dogwatch.core.auth.PairingManager
 import dogwatch.core.camera.CameraHub
 import dogwatch.core.events.EventBus
+import dogwatch.core.net.TailnetMonitor
 import dogwatch.core.sms.SmsService
 import dogwatch.core.storage.KeyValueStore
 import kotlinx.coroutines.CoroutineScope
@@ -35,6 +36,9 @@ class AgentGraph(app: Context) {
     /** Lives as long as the process. */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val bus = EventBus()
+
+    /** Tailscale outage history and reconnect decisions; fed by [AgentService]'s watchdog. */
+    val tailnet = TailnetMonitor(PrefsKeyValueStore(app, "tailscale"))
 
     val status = AndroidStatusProvider(app, this)
 

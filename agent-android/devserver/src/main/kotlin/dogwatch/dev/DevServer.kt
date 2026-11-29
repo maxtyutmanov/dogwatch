@@ -13,6 +13,7 @@ import dogwatch.core.server.StatusProvider
 import dogwatch.core.server.WebAssets
 import dogwatch.core.camera.CameraHub
 import dogwatch.core.events.EventBus
+import dogwatch.core.net.TailnetOutage
 import dogwatch.core.sms.SmsService
 import dogwatch.core.storage.InMemoryKeyValueStore
 import kotlinx.coroutines.CoroutineScope
@@ -75,7 +76,12 @@ private class FakeStatus(private val started: Long, private val camera: CameraHu
         return DeviceStatus(
             device = DeviceInfo("Google", "Pixel 4a (fake)", "13", 33),
             battery = BatteryStatus(level = 80, charging = true, tempC = 30.0 + t / 10.0),
-            network = NetworkStatus(wifiConnected = true, wifiRssi = -50 - t.toInt() % 10, tailnetAddress = "100.101.102.103", tailscaleInstalled = true),
+            network = NetworkStatus(wifiConnected = true, wifiRssi = -50 - t.toInt() % 10, tailnetAddress = "100.101.102.103", tailscaleInstalled = true,
+                tailnetOutages = listOf(
+                    TailnetOutage(start = now - 3 * 3_600_000, end = now - 3 * 3_600_000 + 7 * 60_000, reconnectAttempts = 2),
+                    TailnetOutage(start = now - 30 * 3_600_000, end = now - 30 * 3_600_000 + 90_000),
+                ),
+            ),
             storageFreeMb = 12_345,
             deviceUptimeSec = 86_400 + (now - started) / 1000,
             agentUptimeSec = (now - started) / 1000,

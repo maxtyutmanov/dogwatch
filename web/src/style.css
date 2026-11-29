@@ -746,3 +746,20 @@ summary:focus-visible {
   text-align: center;
   margin: 4px 0 0;
 }
+
+.outages {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.outages li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+.outages li:first-child {
+  border-top: 0;
+}

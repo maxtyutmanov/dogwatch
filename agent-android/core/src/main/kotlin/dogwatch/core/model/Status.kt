@@ -1,5 +1,6 @@
 package dogwatch.core.model
 
+import dogwatch.core.net.TailnetOutage
 import kotlinx.serialization.Serializable
 
 /** Snapshot of the home phone's health, returned by `GET /api/status` and pushed over `/api/events`. */
@@ -40,6 +41,8 @@ data class NetworkStatus(
     /** The phone's Tailscale (100.x.y.z) address, if the tailnet interface is up. */
     val tailnetAddress: String?,
     val tailscaleInstalled: Boolean,
+    /** Recent periods without Tailscale, newest first (an open one has no `end`). */
+    val tailnetOutages: List<TailnetOutage> = emptyList(),
 )
 
 @Serializable

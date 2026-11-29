@@ -54,6 +54,7 @@ class AgentService : Service() {
             startServer()
             ticker = graph.agent.startStatusTicker(scope)
             scope.launch { probeCamera(startedFrom) }
+            scope.launch { watchTailscale() }
             // Make it visible on the phone when someone is watching (DESIGN.md §7).
             scope.launch {
                 graph.camera.status.map { it.viewers }.distinctUntilChanged().collect { viewers ->
@@ -102,6 +103,21 @@ class AgentService : Service() {
         graph.probes.add(CameraProbeResult(System.currentTimeMillis(), startedFrom, result))
         runCatching { graph.status.current() }.onSuccess {
             graph.agent.bus.publish("status", DogwatchJson.encodeToJsonElement(DeviceStatus.serializer(), it))
+        }
+    }
+
+    /**
+     * Tailscale sometimes stops on its own (battery management, app updates, network changes).
+     * Nobody can reach the phone then, so ask it to reconnect (DESIGN.md §8), and keep a history.
+     */
+    private suspend fun watchTailscale() {
+        while (true) {
+            val up = AndroidStatusProvider.tailnetAddress() != null
+            if (graph.tailnet.observe(up)) {
+                Log.w(TAG, "Tailscale down since ${graph.tailnet.downSince()}; asking it to reconnect")
+                TailscaleControl.connect(this)
+            }
+            delay(30_000)
         }
     }
 

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { api, ApiError } from "../api";
 import { ago, browserName, duration, megabytes, PERMISSION_LABELS, wifiQuality } from "../format";
-import type { CameraProbeResult, DeviceStatus, SessionInfo } from "../types";
+import type { CameraProbeResult, DeviceStatus, SessionInfo, TailnetOutage } from "../types";
 
 interface Props {
   status: DeviceStatus | null;
@@ -70,6 +70,8 @@ export function StatusView({ status, onUnauthorized }: Props) {
         </dl>
       </section>
 
+      <TailscaleHistory outages={network.tailnetOutages ?? []} />
+
       <section class="card">
         <h2>Permissions</h2>
         <ul class="checklist">
@@ -93,6 +95,39 @@ export function StatusView({ status, onUnauthorized }: Props) {
 
       <Sessions onUnauthorized={onUnauthorized} />
     </div>
+  );
+}
+
+function TailscaleHistory({ outages }: { outages: TailnetOutage[] }) {
+  return (
+    <section class="card">
+      <h2>Tailscale history</h2>
+      <p class="muted small">
+        When Tailscale drops, nobody can reach the phone. Dogwatch asks Tailscale to reconnect after a minute and keeps
+        a record here.
+      </p>
+      {outages.length === 0 ? (
+        <p class="probe ok">
+          <b>No disconnections recorded.</b>
+        </p>
+      ) : (
+        <ul class="outages">
+          {outages.map((o) => (
+            <li>
+              <span>
+                {new Date(o.start).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}
+                {o.end != null ? ` · down for ${duration((o.end - o.start) / 1000)}` : " · still down"}
+              </span>
+              <span class="muted small">
+                {o.reconnectAttempts === 0
+                  ? "came back by itself"
+                  : `Dogwatch asked it to reconnect ${o.reconnectAttempts}×`}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
