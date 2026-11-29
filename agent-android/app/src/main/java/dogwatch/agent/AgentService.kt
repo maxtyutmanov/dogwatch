@@ -110,17 +110,26 @@ class AgentService : Service() {
     }
 
     /**
-     * Android can leave Notification access granted but the listener unbound (e.g. after an app
-     * update). Ask it to rebind, at most every 5 minutes.
+     * Android can leave Notification access granted but the listener unbound — typically after a
+     * phone maker's battery manager killed the app, or after an update. Checked every minute: the
+     * first attempt is a plain rebind request, later ones force it by toggling the component, with
+     * growing gaps (1, 2, 5, 10 min).
      */
     private suspend fun watchNotificationListener() {
-        delay(30_000) // give Android time to bind it after start
+        delay(60_000) // give Android time to bind it after start
+        var waitUntil = 0L
         while (true) {
-            if (NotificationCaptureService.isEnabled(this) && !graph.notifications.listenerConnected) {
-                Log.w(TAG, "Notification access granted but listener not connected; requesting rebind")
-                NotificationCaptureService.requestRebindSafely(this)
+            val n = graph.notifications
+            val now = System.currentTimeMillis()
+            if (NotificationCaptureService.isEnabled(this) && !n.listenerConnected && now >= waitUntil) {
+                n.onReconnectAttempt()
+                val attempt = n.reconnectAttempts
+                Log.w(TAG, "Notification listener not connected; reconnect attempt $attempt")
+                if (attempt == 1) NotificationCaptureService.requestRebindSafely(this)
+                else NotificationCaptureService.forceReconnect(this)
+                waitUntil = now + listOf(1L, 2L, 5L, 10L)[minOf(attempt - 1, 3)] * 60_000
             }
-            delay(5 * 60_000)
+            delay(60_000)
         }
     }
 

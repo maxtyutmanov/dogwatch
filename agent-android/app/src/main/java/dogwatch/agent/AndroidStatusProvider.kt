@@ -120,8 +120,14 @@ class AndroidStatusProvider(private val context: Context, private val graph: Age
         if (perms["camera"] == false) add("Camera permission is missing.")
         if (perms["sms"] == false) add("SMS permission is missing, so messages can't be read.")
         if (perms["notificationAccess"] == false) add("Notification access is off, so new notifications aren't recorded.")
-        else if (!graph.notifications.listenerConnected) {
-            add("Notification access is on, but Android hasn't connected Dogwatch's listener yet. If this persists, turn Notification access off and on again.")
+        else if (!graph.notifications.listenerConnected &&
+            System.currentTimeMillis() - graph.serviceStartedAt > 2 * 60_000 && graph.serviceStartedAt > 0
+        ) {
+            add(
+                "Notification access is on, but Android has disconnected Dogwatch's listener. Dogwatch is reconnecting it " +
+                    "(${graph.notifications.reconnectAttempts} attempts so far); if it doesn't recover, tap Reconnect on the phone " +
+                    "or turn Notification access off and on.",
+            )
         }
         if (perms["batteryUnrestricted"] == false) add("Set Dogwatch's battery usage to \"Unrestricted\" so Android doesn't stop it.")
         if (perms["hibernationExempt"] == false) add("Turn off \"Pause app activity if unused\" so Android doesn't revoke permissions.")

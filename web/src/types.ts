@@ -161,6 +161,9 @@ export interface NotificationDiagnostics {
   listenerConnected: boolean;
   lastEventAt: number | null;
   recent: SeenNotification[];
+  lastConnectedAt: number | null;
+  lastDisconnectedAt: number | null;
+  reconnectAttempts: number;
 }
 
 export interface AgentHistory {

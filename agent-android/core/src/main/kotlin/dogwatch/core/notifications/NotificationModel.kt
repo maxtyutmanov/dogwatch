@@ -108,4 +108,8 @@ data class NotificationDiagnostics(
     val lastEventAt: Long? = null,
     /** The last 20 notifications seen, newest first, and what was done with each. */
     val recent: List<SeenNotification> = emptyList(),
+    val lastConnectedAt: Long? = null,
+    val lastDisconnectedAt: Long? = null,
+    /** Automatic reconnect attempts since the listener was last connected. */
+    val reconnectAttempts: Int = 0,
 )

@@ -166,6 +166,18 @@ class SetupActivity : Activity() {
             NotificationCaptureService.isEnabled(this),
             "Open",
         ) { openNotificationAccess() }
+        if (NotificationCaptureService.isEnabled(this) && !g.notifications.listenerConnected) {
+            row(
+                "Notification listener not connected",
+                "Access is on, but Android isn't delivering notifications to Dogwatch right now.",
+                ok = false,
+                actionLabel = "Reconnect",
+            ) {
+                g.notifications.onReconnectAttempt()
+                NotificationCaptureService.forceReconnect(this)
+                handler.postDelayed({ render() }, 1_500)
+            }
+        }
         row(
             "Battery: unrestricted",
             "So Android doesn't stop the agent in the background.",

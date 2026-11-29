@@ -93,9 +93,9 @@ export function NotificationsView({ accessGranted, listenerConnected, onUnauthor
 
       {accessGranted === true && listenerConnected === false && (
         <section class="banner" role="status">
-          <b>Notification access is on, but Android hasn't connected Dogwatch's listener.</b> New notifications aren't
-          being recorded. Dogwatch asks Android to reconnect it; if this stays, turn Notification access off and on
-          again on the phone.
+          <b>Android has disconnected Dogwatch's notification listener.</b> New notifications aren't being recorded
+          right now. Dogwatch reconnects it automatically within a few minutes; if it stays like this, tap
+          <i> Reconnect</i> in the Dogwatch app on the phone.
         </section>
       )}
 

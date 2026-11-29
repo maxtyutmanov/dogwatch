@@ -151,6 +151,23 @@ class NotificationCaptureService : NotificationListenerService() {
             }
         }
 
+        /**
+         * The stronger fix when [requestRebind] isn't enough (typical after a phone maker's battery
+         * manager killed the app): briefly disabling and re-enabling our listener component makes
+         * Android drop and re-create its binding.
+         */
+        fun forceReconnect(context: Context) {
+            val pm = context.packageManager
+            val me = ComponentName(context, NotificationCaptureService::class.java)
+            try {
+                pm.setComponentEnabledSetting(me, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
+                pm.setComponentEnabledSetting(me, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
+            } catch (e: Exception) {
+                Log.w(TAG, "component toggle failed", e)
+            }
+            requestRebindSafely(context)
+        }
+
         /** Whether the user has granted this app *Notification access*. */
         fun isEnabled(context: Context): Boolean {
             val me = ComponentName(context, NotificationCaptureService::class.java)

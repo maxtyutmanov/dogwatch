@@ -106,7 +106,15 @@ function NotificationCapture({ d }: { d: NotificationDiagnostics }) {
   const state = !d.accessGranted
     ? { ok: false, text: "Notification access is off on the phone." }
     : !d.listenerConnected
-      ? { ok: false, text: "Access is on, but Android hasn't connected Dogwatch's listener. Try turning Notification access off and on." }
+      ? {
+          ok: false,
+          text:
+            "Access is on, but Android has disconnected Dogwatch's listener. " +
+            (d.reconnectAttempts > 0
+              ? `Dogwatch has tried to reconnect it ${d.reconnectAttempts}×. `
+              : "Dogwatch will try to reconnect it. ") +
+            "If it stays like this, tap Reconnect in the Dogwatch app on the phone.",
+        }
       : { ok: true, text: "Listening." };
   return (
     <section class="card">
@@ -114,6 +122,8 @@ function NotificationCapture({ d }: { d: NotificationDiagnostics }) {
       <p class={state.ok ? "probe ok" : "probe bad"}>
         <b>{state.text}</b>
         {d.lastEventAt && <span class="muted"> · last notification {ago(d.lastEventAt)}</span>}
+        {d.listenerConnected && d.lastConnectedAt && <span class="muted"> · connected {ago(d.lastConnectedAt)}</span>}
+        {!d.listenerConnected && d.lastDisconnectedAt && <span class="muted"> · disconnected {ago(d.lastDisconnectedAt)}</span>}
       </p>
       {d.recent.length > 0 && (
         <>

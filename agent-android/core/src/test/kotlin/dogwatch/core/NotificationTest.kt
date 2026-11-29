@@ -121,8 +121,17 @@ class NotificationServiceTest {
         service.accessGranted = { false }
         assertEquals(false, service.diagnostics().accessGranted)
         assertEquals(false, service.diagnostics().listenerConnected)
+        service.onReconnectAttempt()
+        service.onReconnectAttempt()
+        assertEquals(2, service.diagnostics().reconnectAttempts)
         service.listenerConnected = true
         assertEquals(true, service.diagnostics().listenerConnected)
+        assertEquals(now, service.diagnostics().lastConnectedAt)
+        assertEquals(0, service.diagnostics().reconnectAttempts, "reset once connected")
+        now += 5
+        service.listenerConnected = false
+        assertEquals(now, service.diagnostics().lastDisconnectedAt)
+        service.listenerConnected = true
         repeat(25) { service.onPosted(cap(key = "k$it", text = "t$it")) }
         assertEquals(20, service.diagnostics().recent.size, "keeps the last 20")
     }

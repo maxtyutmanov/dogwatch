@@ -32,12 +32,41 @@ class NotificationService(
 
     /** Set by the platform listener when Android binds / unbinds it. */
     @Volatile var listenerConnected = false
+        set(value) {
+            field = value
+            if (value) {
+                lastConnectedAt = clock()
+                reconnectAttempts = 0
+            } else {
+                lastDisconnectedAt = clock()
+            }
+        }
+
+    @Volatile var lastConnectedAt: Long? = null
+        private set
+    @Volatile private var lastDisconnectedAt: Long? = null
+
+    /** Reconnect attempts since the listener was last connected (reset on connect). */
+    @Volatile var reconnectAttempts = 0
+        private set
+
+    fun onReconnectAttempt() {
+        reconnectAttempts++
+    }
 
     private val recent = ArrayDeque<SeenNotification>()
     @Volatile private var lastEventAt: Long? = null
 
     fun diagnostics() = synchronized(recent) {
-        NotificationDiagnostics(accessGranted(), listenerConnected, lastEventAt, recent.toList())
+        NotificationDiagnostics(
+            accessGranted = accessGranted(),
+            listenerConnected = listenerConnected,
+            lastEventAt = lastEventAt,
+            recent = recent.toList(),
+            lastConnectedAt = lastConnectedAt,
+            lastDisconnectedAt = lastDisconnectedAt,
+            reconnectAttempts = reconnectAttempts,
+        )
     }
 
     private fun seen(c: CapturedNotification, outcome: String) {
