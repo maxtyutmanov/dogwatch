@@ -49,6 +49,16 @@ jobs:
         working-directory: agent-android
         run: ./gradlew :app:assembleDebug -PskipWebBuild
 
+      - name: Agent app — API level check (lint NewApi)
+        working-directory: agent-android
+        run: ./gradlew :app:lintDebug -PskipWebBuild
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: lint-report
+          path: agent-android/app/build/reports/lint-results-debug.html
+
       - uses: actions/upload-artifact@v4
         with:
           name: dogwatch-agent-debug-apk

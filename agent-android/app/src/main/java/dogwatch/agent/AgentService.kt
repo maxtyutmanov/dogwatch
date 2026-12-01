@@ -20,6 +20,7 @@ import dogwatch.core.model.CameraProbeResult
 import dogwatch.core.model.DeviceStatus
 import dogwatch.core.server.AgentServer
 import dogwatch.core.server.DogwatchJson
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -35,7 +36,10 @@ import kotlinx.coroutines.launch
  * and [BootReceiver] (phone restarted / app updated); restarted by Android if killed (START_STICKY).
  */
 class AgentService : Service() {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Default +
+            CoroutineExceptionHandler { _, e -> Log.e(TAG, "agent task failed", e) },
+    )
     private var server: AgentServer? = null
     private var ticker: Job? = null
     private var wakeLock: PowerManager.WakeLock? = null
@@ -47,9 +51,15 @@ class AgentService : Service() {
         // A null intent means Android restarted us after killing the process.
         val startedFrom = intent?.getStringExtra(EXTRA_STARTED_FROM) ?: "system-restart"
         Log.i(TAG, "onStartCommand from=$startedFrom")
-        goForeground()
+        if (!goForeground()) {
+            // Android refused to let us run in the foreground (typically a background restart while
+            // the app isn't allowed to). Running without it would get us killed anyway, so stop
+            // cleanly; the 15-minute check or the notification listener will try again.
+            stopSelf()
+            return START_NOT_STICKY
+        }
 
-        if (server == null) {
+        if (server == null) safely(TAG, "agent start") {
             graph.serviceStartedAt = System.currentTimeMillis()
             graph.starts.record(AgentStart(graph.serviceStartedAt, startedFrom))
             acquireLocks()
@@ -71,7 +81,7 @@ class AgentService : Service() {
     override fun onDestroy() {
         Log.i(TAG, "onDestroy")
         ticker?.cancel()
-        server?.let { s -> Thread { s.stop() }.start() }
+        server?.let { s -> Thread { runCatching { s.stop() } }.start() }
         server = null
         graph.serviceStartedAt = 0
         wakeLock?.takeIf { it.isHeld }?.release()
@@ -83,15 +93,24 @@ class AgentService : Service() {
     private fun startServer() {
         val s = AgentServer(graph.agent)
         server = s
-        // Binding a socket is network I/O: not allowed on the main thread.
+        // Binding a socket is network I/O: not allowed on the main thread. If the service was
+        // restarted inside the same process, the previous server may still hold the port for a
+        // moment, so keep retrying instead of giving up after one failure.
         scope.launch(Dispatchers.IO) {
-            try {
-                s.start()
-                graph.serverError = null
-                Log.i(TAG, "Server listening on :${AgentServer.DEFAULT_PORT}")
-            } catch (e: Exception) {
-                graph.serverError = e.message ?: e.javaClass.simpleName
-                Log.e(TAG, "Server failed to start", e)
+            var wait = 1_000L
+            while (true) {
+                try {
+                    s.start()
+                    graph.serverError = null
+                    Log.i(TAG, "Server listening on :${AgentServer.DEFAULT_PORT}")
+                    return@launch
+                } catch (e: Exception) {
+                    graph.serverError = e.message ?: e.javaClass.simpleName
+                    Log.e(TAG, "Server failed to start; retrying in ${wait / 1000}s", e)
+                    runCatching { s.stop() }
+                }
+                delay(wait)
+                wait = minOf(wait * 2, 30_000)
             }
         }
     }
@@ -152,22 +171,44 @@ class AgentService : Service() {
      * Declares camera/microphone types only once those permissions are granted (Android 14+ throws
      * otherwise). If Android refuses the camera type (background start), fall back to the minimum.
      */
-    private fun goForeground() {
-        val notification = buildNotification()
+    /**
+     * Returns false if Android refuses to let the service run in the foreground at all. That
+     * happens (ForegroundServiceStartNotAllowedException, an IllegalStateException) when Android
+     * restarts the service in the background and the app isn't allowed to; uncaught, it crashed
+     * the app in a loop ("Dogwatch keeps stopping").
+     */
+    private fun goForeground(): Boolean {
+        val notification = try {
+            buildNotification()
+        } catch (e: Exception) {
+            Log.e(TAG, "can't build notification", e)
+            return false
+        }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            startForeground(NOTIFICATION_ID, notification)
-            return
+            return try {
+                startForeground(NOTIFICATION_ID, notification)
+                true
+            } catch (e: Exception) {
+                Log.e(TAG, "startForeground refused", e)
+                false
+            }
         }
         var types = 0
         if (granted(Manifest.permission.CAMERA)) types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
         if (granted(Manifest.permission.RECORD_AUDIO)) types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
         val base = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
-        try {
-            startForeground(NOTIFICATION_ID, notification, types or base)
-        } catch (e: SecurityException) {
-            Log.w(TAG, "Camera/mic foreground type refused, continuing without it", e)
-            startForeground(NOTIFICATION_ID, notification, base)
+        for (attempt in listOf(types or base, base)) {
+            try {
+                startForeground(NOTIFICATION_ID, notification, attempt)
+                return true
+            } catch (e: Throwable) {
+                if (e is VirtualMachineError) throw e
+                // SecurityException: camera/mic type not allowed right now (background start on 14+).
+                // IllegalStateException: foreground not allowed at all.
+                Log.w(TAG, "startForeground(types=$attempt) refused", e)
+            }
         }
+        return false
     }
 
     private fun buildNotification(viewers: Int = 0): Notification {
@@ -228,7 +269,8 @@ class AgentService : Service() {
             val intent = Intent(context, AgentService::class.java).putExtra(EXTRA_STARTED_FROM, startedFrom)
             context.startForegroundService(intent)
             true
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
+            if (e is VirtualMachineError) throw e
             Log.e(TAG, "can't start agent service ($startedFrom)", e)
             false
         }

@@ -41,7 +41,8 @@ class SmsService(
     /** Starts processing change notifications. Call once. */
     fun start() {
         loop = scope.launch {
-            withContext(Dispatchers.IO) { mutex.withLock { establishBaseline() } }
+            // If this fails (e.g. the SMS provider hiccups), the first change notification retries it.
+            runCatching { withContext(Dispatchers.IO) { mutex.withLock { establishBaseline() } } }
             while (true) {
                 changes.receive()
                 // A single SMS often triggers several notifications: absorb the ones that arrive

@@ -12,11 +12,14 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
+import io.ktor.server.application.serverConfig
 import io.ktor.server.application.ApplicationCallPipeline
 import io.ktor.server.application.call
 import io.ktor.server.application.install
 import io.ktor.server.cio.CIO
 import io.ktor.server.engine.EmbeddedServer
+import io.ktor.server.engine.applicationEnvironment
+import io.ktor.server.engine.connector
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.origin
@@ -39,6 +42,7 @@ import io.ktor.server.websocket.timeout
 import io.ktor.server.websocket.webSocket
 import io.ktor.util.AttributeKey
 import io.ktor.websocket.Frame
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -60,11 +64,40 @@ private val PUBLIC_API_PATHS = setOf("/api/auth/pair")
 class AgentServer(private val ctx: AgentContext, private val port: Int = DEFAULT_PORT) {
     private var engine: EmbeddedServer<*, *>? = null
 
+    /**
+     * Starts listening; throws if the port can't be bound (callers retry).
+     *
+     * - `reuseAddress`: after the app is killed with viewers connected, the old connections linger
+     *   on the port for about a minute; without it the restarted app couldn't bind.
+     * - The exception handler: Ktor also reports a failed bind on its own background coroutine.
+     *   Uncaught, that killed the whole app on Android.
+     */
     @Synchronized
     fun start() {
         if (engine != null) return
-        engine = embeddedServer(CIO, port = port, host = "0.0.0.0") { dogwatchModule(ctx) }.start(wait = false)
+        val handler = CoroutineExceptionHandler { _, e -> backgroundErrors.add(e) }
+        val config = serverConfig(applicationEnvironment {}) {
+            parentCoroutineContext = handler
+            module { dogwatchModule(ctx) }
+        }
+        val server = embeddedServer(CIO, config) {
+            connector {
+                port = this@AgentServer.port
+                host = "0.0.0.0"
+            }
+            reuseAddress = true
+        }
+        try {
+            server.start(wait = false)
+        } catch (e: Throwable) {
+            runCatching { server.stop(0, 500) }
+            throw e
+        }
+        engine = server
     }
+
+    /** Errors Ktor reported on its own coroutines (e.g. a failed bind), kept for diagnostics. */
+    val backgroundErrors: MutableList<Throwable> = java.util.Collections.synchronizedList(mutableListOf())
 
     @Synchronized
     fun stop() {

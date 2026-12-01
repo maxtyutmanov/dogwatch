@@ -38,6 +38,14 @@ android {
         }
     }
 
+    // Fail the build on calls to Android APIs newer than minSdk without a version check. Such a
+    // call (Message.getMessagesFromBundleArray) crashed the app on a real phone.
+    lint {
+        checkOnly += setOf("NewApi")
+        abortOnError = true
+        checkReleaseBuilds = false
+    }
+
     // The web UI (built from /web) is bundled under assets/web/.
     sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/webAssets"))
 }

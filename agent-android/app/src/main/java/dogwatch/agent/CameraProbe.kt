@@ -71,7 +71,9 @@ object CameraProbe {
                 }
             } ?: "timeout"
         } finally {
-            thread.quitSafely()
+            // Keep the thread a little longer: if the camera opens after the timeout, its callback
+            // still runs here and closes it, instead of leaving the camera locked.
+            Handler(thread.looper).postDelayed({ thread.quitSafely() }, 15_000)
         }
     }
 

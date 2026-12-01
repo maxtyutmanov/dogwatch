@@ -44,7 +44,7 @@ object KeepAlive {
 }
 
 class KeepAliveReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
+    override fun onReceive(context: Context, intent: Intent) = safely("KeepAlive", "keepalive check") {
         if (context.graph.serviceStartedAt == 0L) {
             Log.w("KeepAlive", "agent not running; starting it")
             AgentService.start(context, "keepalive")

@@ -13,7 +13,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Build
 import android.os.Bundle
-import android.os.Parcelable
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
@@ -40,7 +39,9 @@ class NotificationCaptureService : NotificationListenerService() {
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     private val serial = Dispatchers.IO.limitedParallelism(1)
 
-    override fun onListenerConnected() {
+    override fun onListenerConnected() = safely(TAG, "onListenerConnected") { connected() }
+
+    private fun connected() {
         Log.i(TAG, "listener connected")
         graph.notifications.listenerConnected = true
         // Android rebinds the listener even after the app's process was killed, which restarts the
@@ -55,19 +56,18 @@ class NotificationCaptureService : NotificationListenerService() {
         run("sync") { graph.notifications.syncActive(active) }
     }
 
-    override fun onListenerDisconnected() {
+    override fun onListenerDisconnected() = safely(TAG, "onListenerDisconnected") {
         Log.w(TAG, "listener disconnected; asking Android to rebind")
         graph.notifications.listenerConnected = false
         requestRebindSafely(this)
     }
 
-    override fun onNotificationPosted(sbn: StatusBarNotification) {
-        Log.d(TAG, "posted by ${sbn.packageName}")
-        val captured = capture(sbn) ?: return
+    override fun onNotificationPosted(sbn: StatusBarNotification) = safely(TAG, "onNotificationPosted") {
+        val captured = capture(sbn) ?: return@safely
         run("posted") { graph.notifications.onPosted(captured) }
     }
 
-    override fun onNotificationRemoved(sbn: StatusBarNotification) {
+    override fun onNotificationRemoved(sbn: StatusBarNotification) = safely(TAG, "onNotificationRemoved") {
         val key = sbn.key
         val at = System.currentTimeMillis()
         run("removed") { graph.notifications.onRemoved(key, at) }
@@ -75,13 +75,7 @@ class NotificationCaptureService : NotificationListenerService() {
 
     /** Runs [block] on the serial background thread; a failure is logged, never lost or fatal. */
     private fun run(what: String, block: () -> Unit) {
-        graph.scope.launch(serial) {
-            try {
-                block()
-            } catch (e: Exception) {
-                Log.e(TAG, "failed to handle $what", e)
-            }
-        }
+        graph.scope.launch(serial) { safely(TAG, "handling $what") { block() } }
     }
 
     /** True if other, non-summary notifications of the same group are currently shown. */
@@ -115,28 +109,35 @@ class NotificationCaptureService : NotificationListenerService() {
             groupSummary = n.flags and Notification.FLAG_GROUP_SUMMARY != 0 && hasVisibleChildren(sbn),
             tickerText = n.tickerText?.toString(),
         )
-    } catch (e: Exception) {
+    } catch (e: Throwable) {
+        if (e is VirtualMachineError) throw e
         Log.w(TAG, "can't read notification from ${sbn.packageName}", e)
         null
     }
 
+    /**
+     * Chat messages from a MessagingStyle notification. Each entry of EXTRA_MESSAGES is a Bundle
+     * with "text", "time" and "sender" / "sender_person" — the format Android has written since
+     * 7.0. (The framework's own parser, Message.getMessagesFromBundleArray, isn't available on
+     * every Android version: calling it crashed the app on the user's phone.)
+     */
     private fun messages(extras: Bundle): List<NotificationMessage> {
-        val raw: Array<out Parcelable> = (
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                extras.getParcelableArray(Notification.EXTRA_MESSAGES, Parcelable::class.java)
-            } else {
-                @Suppress("DEPRECATION")
-                extras.getParcelableArray(Notification.EXTRA_MESSAGES)
-            }
-            ) ?: return emptyList()
-        return Notification.MessagingStyle.Message.getMessagesFromBundleArray(raw).mapNotNull { m ->
-            val text = m.text?.toString()?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-            val sender = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) m.senderPerson?.name?.toString() else {
-                @Suppress("DEPRECATION")
-                m.sender?.toString()
-            }
-            NotificationMessage(sender, text, m.timestamp)
+        // The deprecated untyped getters work on every version; the typed ones are buggy on 13.
+        @Suppress("DEPRECATION")
+        val raw = extras.getParcelableArray(Notification.EXTRA_MESSAGES) ?: return emptyList()
+        return raw.mapNotNull { item ->
+            val b = item as? Bundle ?: return@mapNotNull null
+            val text = b.getCharSequence("text")?.toString()?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            NotificationMessage(senderOf(b), text, b.getLong("time"))
         }
+    }
+
+    private fun senderOf(b: Bundle): String? {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            @Suppress("DEPRECATION")
+            (b.getParcelable<android.os.Parcelable>("sender_person") as? android.app.Person)?.name?.toString()?.let { return it }
+        }
+        return b.getCharSequence("sender")?.toString()
     }
 
     companion object {

@@ -64,6 +64,20 @@ be used after a reboot without anyone touching the phone. If the Live tab says *
 camera* after a reboot, opening Dogwatch on the phone once fixes it. Please report that case, since a
 proper workaround depends on it.
 
+## Troubleshooting
+
+With the phone connected over `adb`:
+
+```sh
+adb logcat -b crash -d > crash.txt     # Android's crash log: why the app crashed
+adb shell dumpsys activity exit-info io.github.maxtyutmanov.dogwatch > exits.txt   # why it stopped
+adb logcat -d -s AgentService NotificationCapture Camera2Driver AndroidSmsSource KeepAlive > log.txt
+```
+
+The web UI's **Status** page shows the same information without a computer: *Agent restarts*
+(starts, Android's exit reasons, last crash) and *Notification capture*. The setup screen on the
+phone also shows a crash from the last 24 hours.
+
 ## Develop
 
 Requirements: JDK 17+, Node 22+. The Android SDK is needed only for `:app`.

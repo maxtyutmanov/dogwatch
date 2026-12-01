@@ -22,6 +22,7 @@ import android.os.Looper
 import android.os.PersistableBundle
 import android.provider.Settings
 import android.text.format.DateUtils
+import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -87,6 +88,18 @@ class SetupActivity : Activity() {
     // ---- Rendering ------------------------------------------------------------------------------
 
     private fun render() {
+        try {
+            renderUnsafe()
+        } catch (e: Throwable) {
+            if (e is VirtualMachineError) throw e
+            Log.e("SetupActivity", "render failed", e)
+            content.removeAllViews()
+            content.addView(text("Dogwatch", 26f, bold = true))
+            content.addView(text("Something went wrong showing this screen: ${e.javaClass.simpleName}: ${e.message}", 14f, color = getColor(R.color.bad)))
+        }
+    }
+
+    private fun renderUnsafe() {
         val g = graph
         val status = g.status.snapshot()
         val address = status.network.tailnetAddress
@@ -104,6 +117,16 @@ class SetupActivity : Activity() {
                 color = if (g.serverError != null) getColor(R.color.bad) else secondaryColor(),
             ),
         )
+        CrashRecorder.last(this)?.takeIf { System.currentTimeMillis() - it.at < 24 * 3_600_000 }?.let { crash ->
+            content.addView(
+                text(
+                    "Crashed " + DateUtils.getRelativeTimeSpanString(crash.at, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS) +
+                        ": ${crash.message}",
+                    12f,
+                    color = getColor(R.color.bad),
+                ),
+            )
+        }
 
         // 1. Pairing
         section("Connect a viewer")

@@ -119,3 +119,16 @@ class AgentSettings(context: Context) {
 /** Typed system service lookup; these services always exist on a real phone. */
 inline fun <reified T : Any> Context.service(): T =
     getSystemService(T::class.java) ?: error("System service ${T::class.java.simpleName} unavailable")
+
+/**
+ * Runs code called by Android (receivers, listener callbacks, service starts) so that nothing can
+ * escape and crash the app: everything except out-of-memory-type errors is logged instead.
+ */
+inline fun safely(tag: String, what: String, block: () -> Unit) {
+    try {
+        block()
+    } catch (e: Throwable) {
+        if (e is VirtualMachineError) throw e
+        android.util.Log.e(tag, "$what failed", e)
+    }
+}

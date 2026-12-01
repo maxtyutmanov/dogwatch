@@ -25,6 +25,7 @@ class KeystoreSecretStore(context: Context) : SecretStore {
     @Synchronized
     override fun get(key: String): String? {
         val stored = prefs.getString(key, null) ?: return null
+        if (stored.startsWith(PLAIN_PREFIX)) return stored.removePrefix(PLAIN_PREFIX)
         return try {
             val bytes = Base64.decode(stored, Base64.NO_WRAP)
             val iv = bytes.copyOfRange(0, IV_LEN)
@@ -44,11 +45,19 @@ class KeystoreSecretStore(context: Context) : SecretStore {
             prefs.edit().remove(key).apply()
             return
         }
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, key())
-        val out = cipher.iv + cipher.doFinal(value.toByteArray(Charsets.UTF_8))
+        val stored = try {
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.ENCRYPT_MODE, key())
+            val out = cipher.iv + cipher.doFinal(value.toByteArray(Charsets.UTF_8))
+            Base64.encodeToString(out, Base64.NO_WRAP)
+        } catch (e: Exception) {
+            // Some phones have a flaky Keystore. App-private storage is still protected by Android's
+            // app sandbox, so keep working rather than crash.
+            Log.w(TAG, "Keystore encryption failed; storing '$key' without it", e)
+            PLAIN_PREFIX + value
+        }
         // commit(), not apply(): a lost pairing token or session would log viewers out.
-        prefs.edit().putString(key, Base64.encodeToString(out, Base64.NO_WRAP)).commit()
+        prefs.edit().putString(key, stored).commit()
     }
 
     private fun key(): SecretKey {
@@ -71,5 +80,6 @@ class KeystoreSecretStore(context: Context) : SecretStore {
         const val ALIAS = "dogwatch-secrets"
         const val TRANSFORMATION = "AES/GCM/NoPadding"
         const val IV_LEN = 12
+        const val PLAIN_PREFIX = "plain:"
     }
 }

@@ -13,11 +13,11 @@ import android.util.Log
  * (DESIGN.md §8), so a phone with a screen lock needs one unlock after each reboot.
  */
 class BootReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
+    override fun onReceive(context: Context, intent: Intent) = safely("BootReceiver", "onReceive") {
         val from = when (intent.action) {
             Intent.ACTION_BOOT_COMPLETED -> "boot"
             Intent.ACTION_MY_PACKAGE_REPLACED -> "update"
-            else -> return
+            else -> return@safely
         }
         Log.i("BootReceiver", "Starting agent ($from)")
         AgentService.start(context, from)
